@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { leerProvisorias, sumarAGastos, totalProvisorio } from './provisorias.js'
+import { armarPorLocalMes, leerProvisorias, sumarAGastos, totalProvisorio } from './provisorias.js'
 
 test('sumarAGastos: suma a la línea que ya existe y marca lo provisorio', () => {
   const gastos = [{ clasificacion: 'Gastos Operativos', rubro: 'Fijos/Variables', categoria: 'Luz', total: 100, fiscal: 100, efectivo: 0 }]
@@ -25,4 +25,14 @@ test('leerProvisorias: con local no filtra por grupo', async () => {
   const r = await leerProvisorias(db, { desde: 'd', hasta: 'h', local: 'L', grupo: 'G' })
   assert.deepEqual(args, ['d', 'h', 'L', null])
   assert.deepEqual(r, [{ clasificacion_pyl: 'X', rubro: 'R', categoria: 'C', total: 13 }])
+})
+
+test('Informe Mensual: provisorias por local y mes, cuántas hay y las abiertas', () => {
+  const rows = [
+    { local: 'L1', mes: '2026-12', rubro: 'Fijos/Variables', categoria: 'Luz', tipo: 'A', estado: 'abierta', total: 100.4, n: 1 },
+    { local: 'L1', mes: '2026-12', rubro: 'Fijos/Variables', categoria: 'Gas', tipo: 'B', estado: 'reemplazada', total: 50, n: 2 },
+  ]
+  assert.deepEqual(armarPorLocalMes(rows), {
+    L1: { '2026-12': { generadas: 3, abiertas: [{ rubro: 'Fijos/Variables', categoria: 'Luz', tipo: 'A', total: 100 }] } },
+  })
 })
