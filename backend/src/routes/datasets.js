@@ -5,6 +5,8 @@ import { armarFrescura, SIN_DATO } from '../lib/frescura.js'
 // Trello #374: el cuadro de ingresos (espejo de gestión 2.0) y el IPC por división para el P&L.
 import { armarTotalIngresos, ES_APP_CANAL } from '../lib/totalIngresos.js'
 import { crearIpcDivisiones } from '../lib/ipcDivisiones.js'
+// Las provisorias de gestión 2.0 (fijos y variables sin factura todavía) suman marcadas (pedido del usuario, 30/11).
+import { leerProvisorias, sumarAGastos, totalProvisorio } from '../lib/provisorias.js'
 
 const leerIpcDivisiones = crearIpcDivisiones()
 
@@ -70,6 +72,7 @@ export default async function (fastify) {
       .toISOString().slice(0, 10)
     const base = { desde, hasta, desdeLb, ...(grupo ? { grupo } : {}) }
 
+    const provisoriasP = leerProvisorias(fastify.gestionLectura, { desde, hasta, grupo }, req.log)
     const [[kpiVentas], [kpiPagos], [semVentas], [semPagos]] = await Promise.all([
       fastify.bq.query({
         query: `SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS total FROM ${DS}.vw_cajas
@@ -164,11 +167,14 @@ export default async function (fastify) {
     const kp = plainRows(kpiPagos)[0] || {}
     const ventasTot = Number(kv.total || 0)
     const cmvTot = Number(kp.cmv || 0)
+    // Las provisorias suman al total de pagos (por período, como el total); el gráfico semanal es por fecha de
+    // factura y una provisoria no tiene, así que no entra ahí.
+    const pagosProvisorio = totalProvisorio(await provisoriasP)
     return {
       rango: { desde, hasta },
       kpis: {
         ventas: ventasTot, n_turnos: Number(kv.n || 0),
-        pagos: Number(kp.total || 0), n_pagos: Number(kp.n || 0),
+        pagos: Number(kp.total || 0) + pagosProvisorio, pagos_provisorio: pagosProvisorio, n_pagos: Number(kp.n || 0),
         cmv: cmvTot, cmv_pct: ventasTot ? +(cmvTot / ventasTot * 100).toFixed(1) : null
       },
       semanal, proyeccion
@@ -204,6 +210,7 @@ export default async function (fastify) {
                             LEFT JOIN ${CDC}.public_rubcat r ON r.id = rp.id_rubcat)`
     const APP_RE = ES_APP_CANAL.source // la misma regex sirve en BigQuery (RE2); el nombre va en minúsculas
 
+    const provisoriasP = leerProvisorias(fastify.gestionLectura, { desde, hasta, local, grupo }, req.log)
     const [[ventasRows], [origenRows], [gastosRows], [cajasRows], [cobrosRows], [ingresosRows], [tiposRows]] = await Promise.all([
       fastify.bq.query({
         query: `SELECT CAST(ROUND(SUM(total)) AS INT64) total,
@@ -286,11 +293,12 @@ export default async function (fastify) {
       ingresos,
       tipos_local: tiposLocal,
       ipc,
-      gastos: plainRows(gastosRows).map(r => ({
+      // Cada línea lleva `provisorio`: lo que de su total son provisorias abiertas (fijos y variables sin factura).
+      gastos: sumarAGastos(plainRows(gastosRows).map(r => ({
         clasificacion: r.clasificacion_pyl || null,
         rubro: r.rubro || '(sin rubro)', categoria: r.categoria || '(sin categoría)',
         total: Number(r.total || 0), fiscal: Number(r.fiscal || 0), efectivo: Number(r.efectivo || 0)
-      }))
+      })), await provisoriasP)
     }
   })
 

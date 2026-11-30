@@ -38,6 +38,10 @@ function acumular(lista) {
   return s
 }
 
+// Lo provisorio de una línea, rubro o sección: provisorias de gestión 2.0 (fijos y variables sin factura todavía), que
+// ya están dentro del total y se muestran marcadas (30/11).
+const prov = (x) => Number(x?.provisorio || 0)
+
 // Ventas del P&L: las filas del cuadro de ingresos que son venta. De "Otros" (ingresos de gestión) solo entra lo
 // clasificado como Ventas; las notas de crédito de proveedores ya restan en su sección de gasto.
 export function ventasDelCuadro(ingresos) {
@@ -64,21 +68,21 @@ export function buildPyl(data) {
   const ventas = ventasSum.total
   const pct = (x) => (ventas ? +(x / ventas * 100).toFixed(1) : 0)
 
-  const secMap = new Map(SECCIONES.map((s) => [s.key, { ...s, total: 0, fiscal: 0, efectivo: 0, lineas: [], rubros: [] }]))
+  const secMap = new Map(SECCIONES.map((s) => [s.key, { ...s, total: 0, fiscal: 0, efectivo: 0, provisorio: 0, lineas: [], rubros: [] }]))
   for (const g of data.gastos || []) {
     const clase = claseDe(g)
     if (clase === 'Ventas') continue
     const s = secMap.get(clase)
-    s.total += g.total; s.fiscal += g.fiscal; s.efectivo += g.efectivo
+    s.total += g.total; s.fiscal += g.fiscal; s.efectivo += g.efectivo; s.provisorio += prov(g)
     s.lineas.push(g)
   }
   for (const s of secMap.values()) {
     s.lineas.sort((a, b) => b.total - a.total)
     const porRubro = new Map()
     for (const l of s.lineas) {
-      if (!porRubro.has(l.rubro)) porRubro.set(l.rubro, { rubro: l.rubro, total: 0, fiscal: 0, efectivo: 0, categorias: [] })
+      if (!porRubro.has(l.rubro)) porRubro.set(l.rubro, { rubro: l.rubro, total: 0, fiscal: 0, efectivo: 0, provisorio: 0, categorias: [] })
       const r = porRubro.get(l.rubro)
-      r.total += l.total; r.fiscal += l.fiscal; r.efectivo += l.efectivo
+      r.total += l.total; r.fiscal += l.fiscal; r.efectivo += l.efectivo; r.provisorio += prov(l)
       r.categorias.push(l)
     }
     s.rubros = [...porRubro.values()].sort((a, b) => b.total - a.total)
@@ -121,6 +125,7 @@ export function buildPyl(data) {
       ventas, cmv, labor, resultadoBruto, gastosOperativos,
       laborKpi, ebitda, depreciaciones, ebit, financiero, rfn, ganancias, utilidad,
       capex, retiros, aportes, impuestos, remanente,
+      provisorio: secciones.reduce((t, s) => t + s.provisorio, 0),
       // Nombres de antes, para las tarjetas y el gráfico.
       resultadoEconomico: ebitda, resultadoMes: remanente,
       foodCostPct: pct(cmv), laborPct: pct(laborKpi), primeCostPct: pct(cmv + laborKpi),

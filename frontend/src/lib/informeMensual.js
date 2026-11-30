@@ -296,14 +296,21 @@ const nombreMesCorto = (mes) => {
 }
 
 // Gastos de gestión de un mes: el IVA reemplazado por el del costo impositivo (si se pudo calcular) y, con
-// `estimar`, los Fijos/Variables que faltan copiados del mes anterior con `estimado: true`.
-export function gastosConEstimados({ gastos, ivaAp = null, gastosAnterior = [], estimar = false }) {
+// `estimar`, los Fijos/Variables sin factura con `estimado: true`. Desde el 30/11 (pedido del usuario: "que use las
+// provisorias, para eso están"): si gestión ya generó provisorias para el mes, son las abiertas (una por factura que
+// falta, con el importe de la del mes anterior o el que ajustó DC); si no (meses de antes del módulo), se copian del
+// mes anterior las categorías que faltan, como antes.
+export function gastosConEstimados({ gastos, ivaAp = null, gastosAnterior = [], provisorias = null, estimar = false }) {
   let out = (gastos || []).filter((x) => n0(x.total) !== 0)
   if (num(ivaAp) != null) {
     out = out.filter((g) => !esIva(g))
     if (num(ivaAp) !== 0) out.push({ rubro: 'Impositivo', categoria: 'IVA', tipo: 'A', total: num(ivaAp) })
   }
   if (!estimar) return out
+  if (provisorias?.generadas > 0) {
+    for (const p of provisorias.abiertas || []) if (n0(p.total) !== 0) out.push({ ...p, estimado: true })
+    return out
+  }
   const hay = new Set(out.filter((g) => esFijos(g.rubro)).map((g) => norm(g.categoria)))
   for (const g of gastosAnterior || []) {
     if (!esFijos(g.rubro) || n0(g.total) === 0 || hay.has(norm(g.categoria))) continue
@@ -396,8 +403,8 @@ export function pylMes({ local, mes, im, rv = {} }) {
   const reales = gastosConEstimados({ gastos: a.gastos, ivaAp: a.ivaAp })
   const datos = datosDeLineas(im.lineas, local, mes)
   if (!ventas.lineas.length && !reales.length && !datos.manuales.length && !Object.keys(datos.ajustes).length) return null
-  // Trello #374: Fijos/Variables sin factura en el mes → el monto del mes anterior, marcado como estimado.
-  const gastos = gastosConEstimados({ gastos: a.gastos, ivaAp: a.ivaAp, gastosAnterior: im.auto?.[local]?.[mesPrevio(mes)]?.gastos, estimar: true })
+  // Trello #374 + provisorias (30/11): Fijos/Variables sin factura en el mes → la provisoria abierta (o, sin provisorias, el mes anterior), estimado.
+  const gastos = gastosConEstimados({ gastos: a.gastos, ivaAp: a.ivaAp, gastosAnterior: im.auto?.[local]?.[mesPrevio(mes)]?.gastos, provisorias: a.provisorias, estimar: true })
   // y el A.R.E.A.: lo que cambió del mes anterior (cerrado) después de su cierre, imputado a este mes.
   const area = areaDe({ local, mes, im })
   const lineasArea = lineasDeArea(area)
@@ -462,7 +469,7 @@ export function pylMes({ local, mes, im, rv = {} }) {
     if (!hayLabor(inf.valores)) avisos.push({ tipo: 'labor', texto: 'Faltan cargar los sueldos del mes: Labor sale "—" en el informe y el resultado no los descuenta.' })
   }
   const estimados = inf.secciones.flatMap((s) => s.lineas.filter((l) => l.estimado && !l.oculto))
-  if (estimados.length) avisos.push({ tipo: 'estimado', texto: `Sin factura del mes en Fijos/Variables: ${estimados.map((l) => l.concepto).join(', ')}. Se usó el monto del mes anterior (⚠️ en el informe).` })
+  if (estimados.length) avisos.push({ tipo: 'estimado', texto: `Sin factura del mes en Fijos/Variables: ${estimados.map((l) => l.concepto).join(', ')}. Se usó la provisoria de gestión o, si no hay, el monto del mes anterior (⚠️ en el informe).` })
   return { ...completar(inf, { local, mes, cerrado: false, editadoEnLineas, avisos }), area }
 }
 

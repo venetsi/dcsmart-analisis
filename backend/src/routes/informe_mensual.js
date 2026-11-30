@@ -12,6 +12,7 @@ import { okMes, esInterno, mesCerrable, snapshotOk, obsOk, paginaOk, OBS_MAX } f
 import { rangoInforme, lineaOk, hojasOk, indicadoresOk, textoOk, datoIm, trasladoOk, accionTraslado } from '../lib/informeMensual.js'
 // Trello #374: el IVA del informe es el del costo impositivo (débito − crédito), por local y mes.
 import { TIPOS as TIPOS_FISCALES, calcularLocal } from '../lib/costoImpositivo.js'
+import { provisoriasPorLocalMes } from '../lib/provisorias.js'
 
 // { [nombre del local]: { 'YYYY-MM': iva AP } } con la misma cuenta que la pantalla Costo impositivo (facturas por
 // período, cajas por fecha de inicio). Un mes sin cajas ni facturas fiscales no tiene número (queda lo de gestión).
@@ -213,6 +214,14 @@ export default async function (fastify) {
     for (const r of plainRows(cajaRows)) {
       const a = auto[r.local]?.[r.mes]
       if (a) a.cajaGastos = num(r.total)
+    }
+    // Provisorias de gestión (30/11): los Fijos/Variables sin factura se estiman con las provisorias abiertas del mes.
+    // Si no se pueden leer, el informe estima como antes, con el mes anterior.
+    const prov = cli.locales.length
+      ? await provisoriasPorLocalMes(fastify.gestionLectura, { grupo: cli.grupo, locales: cli.locales, desde, hasta }, req.log)
+      : null
+    for (const [local, porMes] of Object.entries(prov || {})) {
+      for (const [m, pv] of Object.entries(porMes)) if (auto[local]?.[m]) auto[local][m].provisorias = pv
     }
     // Trello #374: IVA del costo impositivo. Si gestión no responde, el informe sale con el IVA cargado como pago.
     try {

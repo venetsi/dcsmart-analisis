@@ -862,3 +862,15 @@ test('el informe trae el IPC del Reporte de Ventas para actualizar el año anter
   // Sin IPC cargado: objeto vacío (el histórico vuelve a comparar contra el año anterior a secas).
   assert.deepEqual(informeDe().ipc, {})
 })
+
+test('gastosConEstimados: con provisorias del mes, estima con las abiertas y no copia el mes anterior', async () => {
+  const { gastosConEstimados } = await import('./informeMensual.js')
+  const gastos = [{ rubro: 'Fijos/Variables', categoria: 'Luz', tipo: 'A', total: 100 }]
+  const gastosAnterior = [{ rubro: 'Fijos/Variables', categoria: 'Gas', tipo: 'A', total: 80 }]
+  const provisorias = { generadas: 2, abiertas: [{ rubro: 'Fijos/Variables', categoria: 'Aysa', tipo: 'B', total: 30 }] }
+  assert.deepEqual(gastosConEstimados({ gastos, gastosAnterior, provisorias, estimar: true }),
+    [gastos[0], { rubro: 'Fijos/Variables', categoria: 'Aysa', tipo: 'B', total: 30, estimado: true }])
+  // Mes sin provisorias generadas (antes del módulo): como antes, el mes anterior.
+  assert.deepEqual(gastosConEstimados({ gastos, gastosAnterior, provisorias: { generadas: 0, abiertas: [] }, estimar: true }),
+    [gastos[0], { ...gastosAnterior[0], estimado: true }])
+})
