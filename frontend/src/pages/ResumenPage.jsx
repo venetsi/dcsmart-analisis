@@ -138,6 +138,8 @@ export default function ResumenPage() {
           <div className="dk-label">Total de pagos</div>
           <div className="dk-value">{k ? fmtMoney(k.pagos) : '—'}</div>
           <div className="dk-sub">{k ? `${fmtNum(k.n_pagos)} egresos registrados` : ''}</div>
+          {/* Provisorias de gestión (30/11): fijos y variables sin factura todavía, ya dentro del total */}
+          {k?.pagos_provisorio > 0 && <div className="dk-sub dk-provisorio">Incluye {fmtMoney(k.pagos_provisorio)} provisorio</div>}
         </div>
         <div className="dash-kpi cmv">
           <div className="dk-glow" />

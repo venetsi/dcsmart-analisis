@@ -302,6 +302,7 @@ tbody tr:hover{background:var(--bg-tr-hover)}
 .dash-kpi.pagos  .dk-value{color:var(--teal-l)}
 .dash-kpi.cmv    .dk-value{color:#B5A7EA}
 .dash-kpi .dk-sub{font-size:11px;color:var(--txt4);margin-top:6px;font-weight:500}
+.dash-kpi .dk-provisorio{color:#E0A663;margin-top:2px}
 
 .dash-filters{box-shadow:0 1px 2px rgba(0,0,0,.28), 0 8px 22px rgba(0,0,0,.22)}
 .dash-chart-card{position:relative;border-radius:18px;padding:18px 22px 14px;margin-bottom:var(--gap);

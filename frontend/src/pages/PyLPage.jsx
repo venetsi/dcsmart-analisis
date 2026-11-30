@@ -405,6 +405,11 @@ export default function PyLPage() {
               <div>
                 <div className="pyl-card-titulo">Detalle del resultado</div>
                 <div className="pyl-card-sub">Clasificación P&amp;L › Rubro › Categoría, por período. Tocá una fila para abrirla.</div>
+                {t?.provisorio > 0 && (
+                  <div className="pyl-card-sub pyl-provisorio-aviso">
+                    Incluye {fmtPesos(t.provisorio)} de provisorias: fijos y variables cuya factura todavía no llegó, estimados con la del mes anterior.
+                  </div>
+                )}
               </div>
               <button type="button" className="pyl-btn-sec pyl-noprint" onClick={abrirTodo}>
                 {todasAbiertas ? 'Cerrar todo' : 'Abrir todo'}
@@ -478,6 +483,17 @@ export default function PyLPage() {
   )
 }
 
+// El total de una fila con lo que tiene de provisorias (fijos y variables sin factura todavía, 30/11): "$X · $Y provisorio".
+function Monto({ x }) {
+  const p = Number(x?.provisorio || 0)
+  return (
+    <>
+      {fmtPesos(x.total)}
+      {p > 0 && <span className="pyl-provisorio" title="Provisorias de gestión: la factura todavía no llegó y se estimó con la del mes anterior">· {fmtPesos(p)} provisorio</span>}
+    </>
+  )
+}
+
 function Pct({ v }) {
   return (
     <span className="pyl-pct">
@@ -501,7 +517,7 @@ function SeccionP({ clave, pyl, abiertas, alternar, memo, suma }) {
             <span className="pyl-cuenta">{s.rubros.length}</span>
           </button>
         </td>
-        <td className="num">{fmtPesos(s.total)}</td>
+        <td className="num"><Monto x={s} /></td>
         <td className="num col-pct"><Pct v={pyl.pct(s.total)} /></td>
         <td className="num">{fmtPesos(s.fiscal)}</td>
         <td className="num">{fmtPesos(s.efectivo)}</td>
@@ -518,7 +534,7 @@ function SeccionP({ clave, pyl, abiertas, alternar, memo, suma }) {
                   <span className="pyl-cuenta">{r.categorias.length}</span>
                 </button>
               </td>
-              <td className="num">{fmtPesos(r.total)}</td>
+              <td className="num"><Monto x={r} /></td>
               <td className="num col-pct"><Pct v={pyl.pct(r.total)} /></td>
               <td className="num">{fmtPesos(r.fiscal)}</td>
               <td className="num">{fmtPesos(r.efectivo)}</td>
@@ -526,7 +542,7 @@ function SeccionP({ clave, pyl, abiertas, alternar, memo, suma }) {
             {rAbierto && r.categorias.map((l, i) => (
               <tr className="fila-cat" key={kr + l.categoria + i}>
                 <td>{l.categoria}</td>
-                <td className="num">{fmtPesos(l.total)}</td>
+                <td className="num"><Monto x={l} /></td>
                 <td className="num col-pct"><Pct v={pyl.pct(l.total)} /></td>
                 <td className="num">{fmtPesos(l.fiscal)}</td>
                 <td className="num">{fmtPesos(l.efectivo)}</td>
