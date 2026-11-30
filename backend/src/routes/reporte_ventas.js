@@ -138,7 +138,7 @@ export default async function (fastify) {
 
     // BigQuery no acepta un arreglo vacío como parámetro: sin locales no hay nada que consultar.
     const bq = cli.locales.length ? (q) => fastify.bq.query(q) : async () => [[]]
-    const [[ventasRows], [detRows], [origRows], [idsRows], [turnoRows], valores, cierres, reglas, historial, observaciones, inflacion, hojas, turnosCanal] = await Promise.all([
+    const [[ventasRows], [detRows], [origRows], [idsRows], [turnoRows], [gestionRows], valores, cierres, reglas, historial, observaciones, inflacion, hojas, turnosCanal] = await Promise.all([
       // SUM sin COALESCE: si todo es NULL el dato no existe (null, no 0).
       // cajas / sinCubiertos / sinOrdenes: cuántas cajas hubo y cuántas no informaron
       // (NULL o 0). ventaConCubiertos / ventaConOrdenes: la venta de las cajas que sí
@@ -181,6 +181,23 @@ export default async function (fastify) {
                  GROUP BY 1, 2, 3`,
         params
       }),
+      // Ventas cargadas en gestión como ingreso, sin caja (30/11/2026): rubro Ventas
+      // (Ventas/Eventos es el canal Eventos; las demás categorías, un canal con su nombre)
+      // y los eventos cargados antes con otros rubros (Eventos/Evento, Evento/Gastos…),
+      // con la misma regla que el cuadro Total ingresos. Mes = período (si no tiene, fecha).
+      bq({
+        query: `SELECT local, FORMAT_DATE('%Y-%m', COALESCE(periodo_dia, fecha_dia)) mes,
+                       TRIM(rubro) rubro, TRIM(categoria) categoria, TRIM(metodo) metodo,
+                       SUM(importe) monto, COUNT(*) cantidad
+                  FROM ${DS}.vw_pagos
+                 WHERE grupo = @grupo AND local IN UNNEST(@locales) AND ingresa_egreso = 'INGRESO'
+                   AND COALESCE(periodo_dia, fecha_dia) BETWEEN @desde AND @hasta
+                   AND (LOWER(TRIM(rubro)) = 'ventas'
+                        OR REGEXP_CONTAINS(LOWER(TRIM(rubro)), r'^eventos?$')
+                        OR REGEXP_CONTAINS(LOWER(TRIM(categoria)), r'^eventos?$'))
+                 GROUP BY 1, 2, 3, 4, 5`,
+        params
+      }),
       db.query(`SELECT local, mes, dato, valor, original, actualizado_por, actualizado_at
                   FROM rv_valor WHERE cliente_id = $1 AND mes >= $2 AND mes <= $3
                  ORDER BY local, mes, dato`, [id, desde.slice(0, 7), mes]),
@@ -205,6 +222,13 @@ export default async function (fastify) {
       ;(auto[r.local].turnos[r.mes] ||= []).push({
         turno: r.turno || null, venta: numOrNull(r.venta), cubiertos: numOrNull(r.cubiertos),
         ordenes: numOrNull(r.ordenes), cajas: numOrNull(r.cajas),
+      })
+    }
+    for (const r of plainRows(gestionRows)) {
+      if (!auto[r.local]) continue
+      ;((auto[r.local].gestion ||= {})[r.mes] ||= []).push({
+        rubro: r.rubro || '', categoria: r.categoria || '', metodo: r.metodo || '',
+        monto: numOrNull(r.monto), cantidad: numOrNull(r.cantidad),
       })
     }
     for (const r of plainRows(ventasRows)) {

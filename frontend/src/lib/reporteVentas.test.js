@@ -555,3 +555,52 @@ test('hojas: se apagan y se ordenan por cliente; las de cada local salen juntas 
   assert.equal(h.find((x) => x.clave === 'consolidado').motivo, 'Solo para clientes con más de un local.')
   assert.equal(h.find((x) => x.clave === 'acumulado').aplica, false)
 })
+
+test('ROMA nov-26: las ventas cargadas en gestión suman a la venta como canales (30/11)', () => {
+  const data = {
+    mes: '2026-11', cliente: { locales: ['ROMA'] }, reglas: [], cierres: [], valores: [],
+    auto: {
+      ROMA: {
+        meses: { '2026-11': { venta: 1000, efectivo: 300, cubiertos: 50, ordenes: 40, cajas: 2, sinCubiertos: 0, sinOrdenes: 0, ventaConCubiertos: 1000, ventaConOrdenes: 1000 } },
+        detalles: { '2026-11': [{ metodo: 'Rappi', monto: 200 }, { metodo: 'Tarjeta', monto: 500 }] },
+        cajasOrigen: {}, turnos: { '2026-11': [{ turno: 'Noche', venta: 600, cajas: 1 }, { turno: 'Evento', venta: 400, cajas: 1 }] }, turnosCanal: [],
+        gestion: { '2026-11': [
+          { rubro: 'Eventos', categoria: 'Evento', metodo: 'Transferencia', monto: 300 }, // carga vieja
+          { rubro: 'Ventas', categoria: 'Eventos', metodo: 'Efectivo', monto: 100 }, // la nueva
+          { rubro: 'Ventas', categoria: 'Producto', metodo: 'Transferencia', monto: 50 },
+          { rubro: 'Ventas', categoria: 'Ventas', metodo: '', monto: 20 },
+        ] },
+      },
+    },
+  }
+  const l = armarPorLocal(data).ROMA
+  assert.equal(l.venta.valor, 1470)
+  const canal = (n) => l.canales.find((c) => c.nombre === n)?.valor
+  assert.equal(canal('Eventos'), 800) // caja Evento 400 + gestión 300 + 100
+  assert.equal(canal('Producto'), 50)
+  assert.equal(canal('Otras ventas'), 20)
+  assert.equal(canal('Rappi'), 200)
+  assert.equal(canal('Local'), 400) // las cajas sin apps ni eventos: no cambia
+  assert.equal(l.promCubierto, 8) // 400 / 50: sigue siendo del salón
+  assert.equal(l.promOrden, 25) // 1000 / 40: la venta de las cajas, no la de gestión
+  // medios de pago: el efectivo de gestión suma al de las cajas, el resto por su medio
+  const medio = (n) => l.medios.filas.find((f) => f.nombre === n)?.valor
+  assert.equal(medio('Efectivo'), 400)
+  assert.equal(medio('Transferencia'), 350)
+  assert.equal(medio('Sin medio de pago'), 20)
+  assert.equal(l.medios.total, 1470)
+  assert.equal(l.turnos.filas.find((f) => f.turno === 'Cargado en gestión')?.venta, 470)
+  assert.equal(l.turnos.total, 1470)
+})
+
+test('un local con ventas solo en gestión (sin cajas) tiene venta', () => {
+  const data = {
+    mes: '2026-11', cliente: { locales: ['MAYORISTA'] }, reglas: [], cierres: [], valores: [],
+    auto: { MAYORISTA: { meses: {}, detalles: {}, cajasOrigen: {}, turnos: {}, turnosCanal: [],
+      gestion: { '2026-11': [{ rubro: 'Ventas', categoria: 'Producto', metodo: 'Transferencia', monto: 30 }] } } },
+  }
+  const l = armarPorLocal(data).MAYORISTA
+  assert.equal(l.venta.valor, 30)
+  assert.equal(l.canales.find((c) => c.nombre === 'Producto').valor, 30)
+  assert.equal(l.canales.find((c) => c.nombre === 'Local').valor, 0)
+})
