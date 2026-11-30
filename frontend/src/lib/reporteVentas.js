@@ -97,6 +97,20 @@ function mismoTexto(a, b) {
 export const EVENTOS = 'Eventos'
 export const esTurnoEvento = (turno) => String(turno ?? '').trim().toLowerCase() === 'evento'
 
+// Ventas cargadas en gestión sin caja (30/11/2026). Desde ahora los eventos se cargan solo
+// en caja (turno Evento) o en gestión con rubro Ventas y categoría Eventos; los que se
+// cargaron antes con otro rubro (Eventos/Evento, Evento/Gastos, Ventas/Evento…) también
+// van al canal Eventos. Las demás categorías de Ventas son un canal con su nombre.
+const ES_EVENTO = /^eventos?$/i
+export const OTRAS_VENTAS = 'Otras ventas'
+export const TURNO_GESTION = 'Cargado en gestión'
+export function canalDeGestion({ rubro, categoria } = {}) {
+  const r = String(rubro ?? '').trim()
+  const c = String(categoria ?? '').trim()
+  if (ES_EVENTO.test(r) || ES_EVENTO.test(c)) return EVENTOS
+  return !c || /^ventas?$/i.test(c) ? OTRAS_VENTAS : c
+}
+
 // Canales automáticos del mes a partir de los cobros y de las cajas.
 // Lo que no tiene regla ni es app queda dentro de "Local" (no se lista).
 //   turnos: [{ turno, venta }]: las cajas de turno Evento van al canal Eventos.
@@ -105,7 +119,8 @@ export const esTurnoEvento = (turno) => String(turno ?? '').trim().toLowerCase()
 //   previos: [{ nombre, delivery }] canales del local en los meses cerrados. Si un turno a mano
 //   es uno de ellos escrito distinto ('E-commerce' = 'Ecommerce', 'No Show' = 'NoShow'), toma
 //   ese nombre y su marca de delivery, para que la serie del año no se parta en dos.
-export function canalesAuto({ detalles = [], cajasOrigen = [], reglas = [], turnos = [], turnosCanal = [], previos = [] }) {
+//   gestion: [{ rubro, categoria, monto }]: ventas cargadas en gestión (ver canalDeGestion).
+export function canalesAuto({ detalles = [], cajasOrigen = [], reglas = [], turnos = [], turnosCanal = [], previos = [], gestion = [] }) {
   const out = new Map()
   const sumar = (nombre, valor, delivery) => {
     const v = num(valor)
@@ -133,6 +148,7 @@ export function canalesAuto({ detalles = [], cajasOrigen = [], reglas = [], turn
     if (esTurnoEvento(t.turno)) sumar(EVENTOS, t.venta, false)
     else if (canal) sumar(canal.nombre, t.venta, canal.delivery)
   }
+  for (const g of gestion) sumar(canalDeGestion(g), g.monto, false)
   return [...out.values()]
 }
 
@@ -321,7 +337,9 @@ export function armarLocal({ local, mes, auto = {}, valores = [], cierres = [] }
     if (v === 0 && venta != null && venta > 0) return { valor: null, parcial: { valor: v, cajas, sin } }
     // Si informó menos de la mitad de las cajas, la suma no representa el mes: queda a mano.
     if (sin != null && cajas != null && (cajas - sin) * 2 < cajas) return { valor: null, parcial: { valor: v, cajas, sin } }
-    if (sin != null && sin > 0) return { valor: v, base: num(a[BASE[campo]]), sin }
+    // Con ventas cargadas en gestión (sin cajas, sin cubiertos ni órdenes), el promedio
+    // va sobre la venta de las cajas que informaron, no sobre la venta total.
+    if ((sin != null && sin > 0) || (num(a.ventaGestion) ?? 0) !== 0) return { valor: v, base: num(a[BASE[campo]]), sin }
     return { valor: v }
   }
 
@@ -658,11 +676,12 @@ export function autoDeLocal(data, local) {
     }
   }
   const previos = [...porNombre.values()]
-  const meses = new Set([...Object.keys(a.detalles), ...Object.keys(a.cajasOrigen), ...Object.keys(turnos)])
+  const gestion = a.gestion || {}
+  const meses = new Set([...Object.keys(a.detalles), ...Object.keys(a.cajasOrigen), ...Object.keys(turnos), ...Object.keys(gestion)])
   const canales = {}
   // Mayor a menor: el orden de BigQuery no es estable entre consultas.
   for (const m of meses) {
-    canales[m] = canalesAuto({ detalles: a.detalles[m], cajasOrigen: a.cajasOrigen[m], reglas, turnos: turnos[m], turnosCanal: a.turnosCanal, previos })
+    canales[m] = canalesAuto({ detalles: a.detalles[m], cajasOrigen: a.cajasOrigen[m], reglas, turnos: turnos[m], turnosCanal: a.turnosCanal, previos, gestion: gestion[m] })
       .sort((x, y) => (y.valor ?? 0) - (x.valor ?? 0) || x.nombre.localeCompare(y.nombre))
   }
   // Tickets de cada app: la cantidad de cobros que trae gestión, por mes.
@@ -670,7 +689,33 @@ export function autoDeLocal(data, local) {
   for (const [m, cantidades] of Object.entries(a.cantidades || {})) {
     mesesAuto[m] = { ...mesesAuto[m], ...ticketsDelMes(cantidades, reglas) }
   }
-  return { meses: mesesAuto, canales, detalles: a.detalles, turnos }
+  // Las ventas de gestión no están en las cajas: suman a la venta del mes, a los medios de
+  // pago (por su medio; el efectivo, al de las cajas) y a los turnos ("Cargado en gestión").
+  const detalles = { ...a.detalles }
+  const turnosMes = { ...turnos }
+  for (const [m, lista] of Object.entries(gestion)) {
+    let total = 0
+    let efectivo = 0
+    const medios = []
+    for (const g of lista || []) {
+      const v = num(g.monto)
+      if (v == null || v === 0) continue
+      total += v
+      if (/^efectivo$/i.test(String(g.metodo ?? '').trim())) efectivo += v
+      else medios.push({ metodo: String(g.metodo ?? '').trim() || 'Sin medio de pago', monto: v })
+    }
+    if (total === 0) continue
+    const prev = mesesAuto[m] || {}
+    mesesAuto[m] = {
+      ...prev,
+      venta: r2((num(prev.venta) ?? 0) + total),
+      efectivo: efectivo || num(prev.efectivo) != null ? r2((num(prev.efectivo) ?? 0) + efectivo) : prev.efectivo ?? null,
+      ventaGestion: r2(total),
+    }
+    detalles[m] = [...(detalles[m] || []), ...medios]
+    turnosMes[m] = [...(turnosMes[m] || []), { turno: TURNO_GESTION, venta: r2(total), cajas: 0 }]
+  }
+  return { meses: mesesAuto, canales, detalles, turnos: turnosMes }
 }
 
 // Datos de la API → un LocalMes por local.
