@@ -589,7 +589,13 @@ test('ROMA nov-26: las ventas cargadas en gestión suman a la venta como canales
   assert.equal(medio('Transferencia'), 350)
   assert.equal(medio('Sin medio de pago'), 20)
   assert.equal(l.medios.total, 1470)
-  assert.equal(l.turnos.filas.find((f) => f.turno === 'Cargado en gestión')?.venta, 470)
+  // turnos: una fila por categoría de gestión, con el nombre de su canal (01/12)
+  const turno = (n) => l.turnos.filas.find((f) => f.turno === n)?.venta
+  assert.equal(turno('Eventos'), 400) // los 300 viejos + los 100 nuevos
+  assert.equal(turno('Evento'), 400) // las cajas de turno Evento, aparte
+  assert.equal(turno('Producto'), 50)
+  assert.equal(turno('Otras ventas'), 20)
+  assert.equal(turno('Cargado en gestión'), undefined)
   assert.equal(l.turnos.total, 1470)
 })
 

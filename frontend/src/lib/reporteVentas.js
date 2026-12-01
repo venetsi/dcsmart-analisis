@@ -103,7 +103,6 @@ export const esTurnoEvento = (turno) => String(turno ?? '').trim().toLowerCase()
 // van al canal Eventos. Las demás categorías de Ventas son un canal con su nombre.
 const ES_EVENTO = /^eventos?$/i
 export const OTRAS_VENTAS = 'Otras ventas'
-export const TURNO_GESTION = 'Cargado en gestión'
 export function canalDeGestion({ rubro, categoria } = {}) {
   const r = String(rubro ?? '').trim()
   const c = String(categoria ?? '').trim()
@@ -690,17 +689,21 @@ export function autoDeLocal(data, local) {
     mesesAuto[m] = { ...mesesAuto[m], ...ticketsDelMes(cantidades, reglas) }
   }
   // Las ventas de gestión no están en las cajas: suman a la venta del mes, a los medios de
-  // pago (por su medio; el efectivo, al de las cajas) y a los turnos ("Cargado en gestión").
+  // pago (por su medio; el efectivo, al de las cajas) y a los turnos, una fila por categoría
+  // con el mismo nombre que su canal (Desayunos, Eventos, Otras ventas…; pedido del usuario, 01/12).
   const detalles = { ...a.detalles }
   const turnosMes = { ...turnos }
   for (const [m, lista] of Object.entries(gestion)) {
     let total = 0
     let efectivo = 0
     const medios = []
+    const porCanal = new Map()
     for (const g of lista || []) {
       const v = num(g.monto)
       if (v == null || v === 0) continue
       total += v
+      const canal = canalDeGestion(g)
+      porCanal.set(canal, (porCanal.get(canal) || 0) + v)
       if (/^efectivo$/i.test(String(g.metodo ?? '').trim())) efectivo += v
       else medios.push({ metodo: String(g.metodo ?? '').trim() || 'Sin medio de pago', monto: v })
     }
@@ -713,7 +716,7 @@ export function autoDeLocal(data, local) {
       ventaGestion: r2(total),
     }
     detalles[m] = [...(detalles[m] || []), ...medios]
-    turnosMes[m] = [...(turnosMes[m] || []), { turno: TURNO_GESTION, venta: r2(total), cajas: 0 }]
+    turnosMes[m] = [...(turnosMes[m] || []), ...[...porCanal].map(([turno, v]) => ({ turno, venta: r2(v), cajas: 0 }))]
   }
   return { meses: mesesAuto, canales, detalles, turnos: turnosMes }
 }
