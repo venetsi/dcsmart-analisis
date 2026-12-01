@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseNumeroAR, fmtAR, canalesAuto, armarLocal, armarReporte, snapshotDe, ticketsAuto, autoDeLocal, armarPorLocal, mediosDePago, turnosDe, hojasRv, paginasRv } from './reporteVentas.js'
+import { parseNumeroAR, fmtAR, canalesAuto, armarLocal, armarReporte, snapshotDe, ticketsAuto, autoDeLocal, armarPorLocal, mediosDePago, turnosDe, modalidadesDe, hojasRv, paginasRv } from './reporteVentas.js'
 
 test('parseNumeroAR lee los formatos de los decks', () => {
   assert.equal(parseNumeroAR('55.114.440'), 55114440)
@@ -145,7 +145,7 @@ test('un mes que no terminó no se puede cerrar', () => {
   assert.equal(r.consolidado, null)
   // Todas las hojas por local salen siempre, con o sin datos (pedido del usuario, 27/11).
   assert.deepEqual(r.paginas.map((p) => p.tipo),
-    ['portada', 'sintesis', 'mes', 'canales', 'comparativo', 'historico', 'delivery', 'deliveryHist', 'medios', 'turnos', 'acumulado', 'contraportada'])
+    ['portada', 'sintesis', 'mes', 'canales', 'comparativo', 'historico', 'delivery', 'deliveryHist', 'medios', 'turnos', 'modalidades', 'acumulado', 'contraportada'])
 })
 test('consolidado de Grupo Perros sep-26', () => {
   // Setup: Togni's Café con Rappi (delivery), Togni's Pizza con Rappi y Pedidos Ya (delivery),
@@ -161,9 +161,9 @@ test('consolidado de Grupo Perros sep-26', () => {
     [['TOGNIS-CAFE', 80003001, 10.10], ['TOGNIS-PIZZA', 316106840, 39.90], ['EVELIA', 396160370, 50.00]])
   assert.deepEqual(r.paginas.map((p) => [p.tipo, p.local]), [
     ['portada', undefined], ['sintesis', undefined], ['consolidado', undefined], ['consolidadoHist', undefined],
-    ['mes', 'TOGNIS-CAFE'], ['canales', 'TOGNIS-CAFE'], ['comparativo', 'TOGNIS-CAFE'], ['historico', 'TOGNIS-CAFE'], ['delivery', 'TOGNIS-CAFE'], ['deliveryHist', 'TOGNIS-CAFE'], ['medios', 'TOGNIS-CAFE'], ['turnos', 'TOGNIS-CAFE'],
-    ['mes', 'TOGNIS-PIZZA'], ['canales', 'TOGNIS-PIZZA'], ['comparativo', 'TOGNIS-PIZZA'], ['historico', 'TOGNIS-PIZZA'], ['delivery', 'TOGNIS-PIZZA'], ['deliveryHist', 'TOGNIS-PIZZA'], ['medios', 'TOGNIS-PIZZA'], ['turnos', 'TOGNIS-PIZZA'],
-    ['mes', 'EVELIA'], ['canales', 'EVELIA'], ['comparativo', 'EVELIA'], ['historico', 'EVELIA'], ['delivery', 'EVELIA'], ['deliveryHist', 'EVELIA'], ['medios', 'EVELIA'], ['turnos', 'EVELIA'],
+    ['mes', 'TOGNIS-CAFE'], ['canales', 'TOGNIS-CAFE'], ['comparativo', 'TOGNIS-CAFE'], ['historico', 'TOGNIS-CAFE'], ['delivery', 'TOGNIS-CAFE'], ['deliveryHist', 'TOGNIS-CAFE'], ['medios', 'TOGNIS-CAFE'], ['turnos', 'TOGNIS-CAFE'], ['modalidades', 'TOGNIS-CAFE'],
+    ['mes', 'TOGNIS-PIZZA'], ['canales', 'TOGNIS-PIZZA'], ['comparativo', 'TOGNIS-PIZZA'], ['historico', 'TOGNIS-PIZZA'], ['delivery', 'TOGNIS-PIZZA'], ['deliveryHist', 'TOGNIS-PIZZA'], ['medios', 'TOGNIS-PIZZA'], ['turnos', 'TOGNIS-PIZZA'], ['modalidades', 'TOGNIS-PIZZA'],
+    ['mes', 'EVELIA'], ['canales', 'EVELIA'], ['comparativo', 'EVELIA'], ['historico', 'EVELIA'], ['delivery', 'EVELIA'], ['deliveryHist', 'EVELIA'], ['medios', 'EVELIA'], ['turnos', 'EVELIA'], ['modalidades', 'EVELIA'],
     ['acumulado', undefined], ['contraportada', undefined]])
   assert.equal(new Set(r.paginas.map((p) => p.id)).size, r.paginas.length)
   assert.equal(r.puedeCerrar, true); assert.deepEqual(r.motivos, [])
@@ -262,7 +262,7 @@ test('cada local tiene su hoja de evolución mes a mes antes del histórico', ()
   const r = armarReporte({ cliente: { nombre: 'P', locales: ['P'] }, mes: '2026-09', porLocal: { P: l }, cierres: [], hoy: HOY })
   // Todas las hojas por local salen siempre, con o sin datos (pedido del usuario, 27/11).
   assert.deepEqual(r.paginas.map((p) => p.tipo),
-    ['portada', 'sintesis', 'mes', 'canales', 'comparativo', 'historico', 'delivery', 'deliveryHist', 'medios', 'turnos', 'acumulado', 'contraportada'])
+    ['portada', 'sintesis', 'mes', 'canales', 'comparativo', 'historico', 'delivery', 'deliveryHist', 'medios', 'turnos', 'modalidades', 'acumulado', 'contraportada'])
   assert.equal(new Set(r.paginas.map((p) => p.id)).size, r.paginas.length)
 })
 test('sin ninguna venta en el año la hoja de evolución sale igual (el local existe); en enero no hay acumulado', () => {
@@ -542,8 +542,8 @@ test('hojas: se apagan y se ordenan por cliente; las de cada local salen juntas 
   const consolidado = {}
   const ids = (config) => paginasRv({ locales, consolidado, mes: '2026-10', config }).map((p) => p.id)
   assert.deepEqual(ids([]), ['portada', 'sintesis', 'consolidado', 'consolidadoHist',
-    'mes:A', 'canales:A', 'comparativo:A', 'historico:A', 'delivery:A', 'deliveryHist:A', 'medios:A', 'turnos:A',
-    'mes:B', 'canales:B', 'comparativo:B', 'historico:B', 'delivery:B', 'deliveryHist:B', 'medios:B', 'turnos:B', 'acumulado', 'contraportada'])
+    'mes:A', 'canales:A', 'comparativo:A', 'historico:A', 'delivery:A', 'deliveryHist:A', 'medios:A', 'turnos:A', 'modalidades:A',
+    'mes:B', 'canales:B', 'comparativo:B', 'historico:B', 'delivery:B', 'deliveryHist:B', 'medios:B', 'turnos:B', 'modalidades:B', 'acumulado', 'contraportada'])
   // Apagar el histórico del grupo y llevar Medios de pago antes de los indicadores.
   const orden = hojasRv({ locales, mes: '2026-10' }).map((h) => h.clave).filter((c) => c !== 'medios')
   orden.splice(orden.indexOf('mes'), 0, 'medios')
@@ -609,4 +609,26 @@ test('un local con ventas solo en gestión (sin cajas) tiene venta', () => {
   assert.equal(l.venta.valor, 30)
   assert.equal(l.canales.find((c) => c.nombre === 'Producto').valor, 30)
   assert.equal(l.canales.find((c) => c.nombre === 'Local').valor, 0)
+})
+
+test('modalidades: del informativo de las cajas, sin los ceros y con las grafías juntas (01/12)', () => {
+  const r = modalidadesDe([
+    { nombre: 'Salón', monto: 700, cajas: 10 }, { nombre: 'SALON', monto: 100, cajas: 2 },
+    { nombre: 'Mostrador', monto: 200, cajas: 10 }, { nombre: 'Online', monto: 0, cajas: 12 },
+    { nombre: 'Delivery', monto: null, cajas: 3 },
+  ])
+  assert.deepEqual(r.filas.map((f) => [f.nombre, f.venta, f.cajas]), [['Salón', 800, 12], ['Mostrador', 200, 10]])
+  assert.equal(r.total, 1000)
+  assert.equal(r.filas[0].inc, 80)
+  assert.deepEqual(modalidadesDe([]), { filas: [], total: null })
+})
+
+test('modalidades: llegan de la API a la hoja del local (01/12)', () => {
+  const data = {
+    mes: '2026-11', cliente: { locales: ['ROA'] }, reglas: [], cierres: [], valores: [],
+    auto: { ROA: { meses: { '2026-11': { venta: 100, cajas: 2 } }, detalles: {}, cajasOrigen: {}, turnos: {}, turnosCanal: [],
+      modalidades: { '2026-11': [{ nombre: 'Salón', monto: 90, cajas: 2 }, { nombre: 'Mostrador', monto: 10, cajas: 1 }, { nombre: 'Online', monto: 0, cajas: 2 }] } } },
+  }
+  const l = armarPorLocal(data).ROA
+  assert.deepEqual(l.modalidades.filas.map((f) => [f.nombre, f.venta, f.inc]), [['Salón', 90, 90], ['Mostrador', 10, 10]])
 })

@@ -818,10 +818,30 @@ function Turnos({ reporte, local: l, ...m }) {
   )
 }
 
+// Venta por modalidad (Salón, Mostrador, Takeaway, Delivery…): lo que el POS informa en cada caja.
+function Modalidades({ reporte, local: l, ...m }) {
+  const { filas = [], total = null } = l.modalidades || {}
+  const top = filas[0]
+  const lista = filas.map((f) => ({
+    nombre: f.nombre, valor: f.venta, inc: f.inc,
+    pie: `${esNum(f.inc) ? `${fmtAR(f.inc, 2)}% del total` : '—'} · ${fmtAR(f.cajas)} ${f.cajas === 1 ? 'caja' : 'cajas'}`,
+  }))
+  return (
+    <Marco m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, `Modalidades · ${mesEnPalabras(reporte.mes)}`)}
+      titulo={top ? `${top.nombre} fue la modalidad que más vendió` : 'Venta por modalidad'}
+      notaPie="Sale del informativo de cada caja (lo que informa el sistema de ventas del local)">
+      <div className="rv-cuerpo">
+        {!lista.length ? <SinDatos>Las cajas de {nombreMes(reporte.mes).toLowerCase()} no informan la venta por modalidad (salón, mostrador, delivery…).</SinDatos> : <Participacion filas={lista} total={total} compacto={!!m.obs} grande={esNum(top?.inc) ? `${fmtAR(top.inc, 1)}%` : '—'}
+          frase={<>de los {esNum(total) ? texto(total, { pesos: true }) : '—'} informados en el mes se vendió en {top.nombre}.</>} />}
+      </div>
+    </Marco>
+  )
+}
+
 const HOJAS = {
   portada: Portada, sintesis: Sintesis, consolidado: Consolidado, consolidadoHist: ConsolidadoHist,
   mes: Mes, canales: Canales, comparativo: Comparativo, historico: Historico, delivery: Delivery, deliveryHist: DeliveryHist,
-  medios: Medios, turnos: Turnos, acumulado: Acumulado, contraportada: Contraportada,
+  medios: Medios, turnos: Turnos, modalidades: Modalidades, acumulado: Acumulado, contraportada: Contraportada,
 }
 
 // Una hoja según pagina.tipo. `local` (LocalMes) es opcional: si no viene se busca

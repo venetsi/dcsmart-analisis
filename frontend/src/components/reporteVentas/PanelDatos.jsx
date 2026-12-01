@@ -251,6 +251,9 @@ function DatosHoja({ reporte, pagina, data, interno, cerradoMes, ocupado, onGuar
   if (pagina?.tipo === 'deliveryHist') {
     return <PanelVacio texto="Esta hoja muestra la venta de cada app mes a mes. Para corregir un número, usá la hoja canales (venta de la app) o delivery (tickets) del mes." />
   }
+  if (pagina?.tipo === 'modalidades') {
+    return <PanelVacio texto="Sale del informativo de cada caja en gestión (Salón, Mostrador, Takeaway, Delivery, Web, Online, Fuera de turno). Lo que vino en cero no se muestra. No se corrige acá: se corrige la caja en gestión." />
+  }
   if (pagina?.tipo === 'turnos') {
     return <PanelVacio texto="Sale del turno de cada caja en gestión. Las cajas sin turno cargado van en “Sin turno”. No se corrige acá: se corrige la caja en gestión." />
   }
