@@ -270,6 +270,15 @@ export function turnosDe(lista = []) {
   return { filas: filas.map((f) => ({ ...f, inc: pct(f.venta, total) })), total }
 }
 
+// Venta por modalidad (Salón, Mostrador, Takeaway, Delivery…), del informativo de las cajas.
+// Lo que vino en cero no se lista (muchos POS mandan Online o Mostrador en 0 todos los días).
+//   lista: [{ nombre, monto, cajas }] → { filas: [{ nombre, venta, cajas, inc }], total }
+export function modalidadesDe(lista = []) {
+  const t = turnosDe(lista.filter((x) => (num(x.monto) ?? 0) !== 0 && String(x.nombre ?? '').trim())
+    .map((x) => ({ turno: x.nombre, venta: x.monto, cajas: x.cajas })))
+  return { filas: t.filas.map(({ turno, ...f }) => ({ nombre: turno, ...f })), total: t.total }
+}
+
 // Arma un local para el mes: venta, cubiertos, órdenes, canales con incidencia,
 // histórico del año y delivery por app. Ver la forma de LocalMes en el plan.
 //   auto: { meses: { 'YYYY-MM': { venta, cubiertos, ordenes, tickets? } }, canales: { 'YYYY-MM': [{ nombre, valor, delivery }] } }
@@ -485,12 +494,13 @@ export function armarLocal({ local, mes, auto = {}, valores = [], cierres = [] }
   // Medios de pago y turnos del mes: de gestión al día (no entran en la foto del cierre).
   const medios = mediosDePago({ detalles: auto.detalles?.[mes] || [], efectivo: autoMeses[mes]?.efectivo, venta: autoMeses[mes]?.venta })
   const turnos = turnosDe(auto.turnos?.[mes] || [])
+  const modalidades = modalidadesDe(auto.modalidades?.[mes] || [])
 
   return {
     local,
     venta: actual.venta, cubiertos: actual.cubiertos, ordenes: actual.ordenes,
     promCubierto: actual.promCubierto, promOrden: actual.promOrden,
-    canales, historico, delivery, acumulado, alertas, porMes, medios, turnos,
+    canales, historico, delivery, acumulado, alertas, porMes, medios, turnos, modalidades,
   }
 }
 
@@ -581,6 +591,7 @@ export const HOJAS_RV = [
   { clave: 'deliveryHist', titulo: 'Histórico de apps', alcance: 'local' },
   { clave: 'medios', titulo: 'Medios de pago', alcance: 'local' },
   { clave: 'turnos', titulo: 'Turnos', alcance: 'local' },
+  { clave: 'modalidades', titulo: 'Modalidades', alcance: 'local' },
   { clave: 'acumulado', titulo: 'Acumulado del año', alcance: 'cliente' },
   { clave: 'contraportada', titulo: 'Contraportada', alcance: 'cliente' },
 ]
@@ -718,7 +729,7 @@ export function autoDeLocal(data, local) {
     detalles[m] = [...(detalles[m] || []), ...medios]
     turnosMes[m] = [...(turnosMes[m] || []), ...[...porCanal].map(([turno, v]) => ({ turno, venta: r2(v), cajas: 0 }))]
   }
-  return { meses: mesesAuto, canales, detalles, turnos: turnosMes }
+  return { meses: mesesAuto, canales, detalles, turnos: turnosMes, modalidades: a.modalidades || {} }
 }
 
 // Datos de la API → un LocalMes por local.
