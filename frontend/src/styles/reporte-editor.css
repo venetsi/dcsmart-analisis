@@ -72,12 +72,15 @@
 .rve-ok { color: var(--ok); font-size: 12px; font-weight: 700; }
 .rve-config-local-reglas { margin-top: 14px; }
 .rve-config-titulo { font-weight: 800; font-size: 13px; color: var(--teal-l); margin-bottom: 6px; }
-.rve-regla { display: grid; grid-template-columns: minmax(180px, 1.2fr) 120px minmax(160px, 1fr) 90px auto; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.rve-regla { display: grid; grid-template-columns: minmax(180px, 1.2fr) 120px minmax(160px, 1fr) 90px 230px; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
 .rve-regla-tipo { display: block; font-size: 9.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--txt3); }
 .rve-regla-monto { text-align: right; font-variant-numeric: tabular-nums; }
 .rve-regla-canal { display: flex; flex-direction: column; gap: 2px; }
 .rve-regla-del { display: flex; gap: 6px; align-items: center; font-size: 12px; }
-.rve-regla-btn { display: flex; gap: 8px; }
+.rve-regla-btn { display: flex; gap: 8px; white-space: nowrap; }
+.rve-regla-btn .btn-sec:disabled { opacity: .4; cursor: not-allowed; }
+.rve-regla-aviso { grid-column: 3 / -1; margin-top: -4px; font-size: 12px; }
+.rve-regla-mal { color: var(--bad, #f87171); font-weight: 700; }
 @media (max-width: 900px) { .rve-regla, .rve-config-local { grid-template-columns: 1fr; } }
 
 /* observación de la hoja */

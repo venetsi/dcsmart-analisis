@@ -15,14 +15,31 @@ const esOrigenManual = (o) => String(o ?? '').trim().toUpperCase() === ORIGEN_MA
 const verMonto = (v) => (v == null || !Number.isFinite(v) ? '—' : fmtAR(v, Number.isInteger(v) ? 0 : 2))
 
 // Una fila de regla: lo que cobró/entró, a qué canal va y si es delivery.
-function FilaRegla({ item, regla, canalDefecto, sugerencias, listaId, onGuardar, onQuitar, ocupado }) {
+// Sin regla, la fila muestra lo que el reporte hace solo: el canal por defecto (Rappi,
+// Pedidos Ya… o Local) y, si es una app, "delivery" tildado. Guardar con el canal vacío
+// usa ese canal por defecto (salvo Local, que no lleva reglas).
+function FilaRegla({ item, regla, canalDefecto, deliveryDefecto, sugerencias, listaId, onGuardar, onQuitar, ocupado }) {
+  const delBase = regla ? !!regla.delivery : deliveryDefecto
   const [canal, setCanal] = useState(regla?.canal ?? '')
-  const [delivery, setDelivery] = useState(!!regla?.delivery)
-  useEffect(() => { setCanal(regla?.canal ?? ''); setDelivery(!!regla?.delivery) }, [regla?.canal, regla?.delivery])
-  const cambio = canal.trim() !== (regla?.canal ?? '') || delivery !== !!regla?.delivery
+  const [delivery, setDelivery] = useState(delBase)
+  const [aviso, setAviso] = useState(null) // { ok, texto }: resultado del último guardado de esta fila
+  const [guardando, setGuardando] = useState(false)
+  useEffect(() => { setCanal(regla?.canal ?? ''); setDelivery(delBase) }, [regla?.canal, regla?.delivery, delBase])
+  const usable = canalDefecto && canalDefecto !== 'Local' && canalDefecto !== '—' ? canalDefecto : ''
+  const canalFinal = canal.trim() || usable
+  const cambio = canal.trim() !== (regla?.canal ?? '') || delivery !== delBase
   // Regla vieja por origen de un POS: ya no se puede guardar, solo quitar.
   const soloQuitar = item.match === 'origen' && !esOrigenManual(item.valor)
-  const guardar = (e) => { e.preventDefault(); if (canal.trim()) onGuardar(canal.trim(), delivery) }
+  const guardar = async (e) => {
+    e.preventDefault()
+    if (!canalFinal) { setAviso({ ok: false, texto: 'Escribí el canal (por ejemplo, el nombre de la app).' }); return }
+    if (canalFinal.toLowerCase() === 'local') { setAviso({ ok: false, texto: '"Local" es lo que queda sin regla: escribí otro canal o quitá la regla.' }); return }
+    setAviso(null)
+    setGuardando(true)
+    const err = await onGuardar(canalFinal, delivery)
+    setGuardando(false)
+    setAviso(err ? { ok: false, texto: err } : { ok: true, texto: 'Guardado. El reporte se actualiza en unos segundos.' })
+  }
   return (
     <form className="rve-regla" onSubmit={guardar}>
       <div className="rve-regla-que">
@@ -32,16 +49,20 @@ function FilaRegla({ item, regla, canalDefecto, sugerencias, listaId, onGuardar,
       <div className="rve-regla-monto">{verMonto(item.monto)}</div>
       <div className="rve-regla-canal">
         <input type="text" list={listaId} maxLength={40} value={canal} placeholder={canalDefecto} autoComplete="off" readOnly={soloQuitar}
-          aria-label={`Canal de ${item.valor}`} onChange={(e) => setCanal(e.target.value)} />
+          aria-label={`Canal de ${item.valor}`} onChange={(e) => { setCanal(e.target.value); setAviso(null) }} />
         <small>{soloQuitar ? 'Las cajas de este origen se asignan por método de cobro: quitá esta regla.' : `${canal.length}/40`}</small>
       </div>
       <label className="rve-regla-del">
-        <input type="checkbox" checked={delivery} onChange={(e) => setDelivery(e.target.checked)} /> delivery
+        <input type="checkbox" checked={delivery} onChange={(e) => { setDelivery(e.target.checked); setAviso(null) }} /> delivery
       </label>
       <div className="rve-regla-btn">
-        <button type="submit" className="btn-sec" disabled={ocupado || soloQuitar || !cambio || !canal.trim()}>Guardar</button>
-        {regla && <button type="button" className="btn-sec" disabled={ocupado} onClick={onQuitar}>Quitar regla</button>}
+        <button type="submit" className="btn-sec" disabled={ocupado || guardando || soloQuitar || !cambio}
+          title={!cambio && !soloQuitar ? 'Escribí un canal o cambiá "delivery" para guardar' : undefined}>
+          {guardando ? 'Guardando…' : 'Guardar'}
+        </button>
+        {regla && <button type="button" className="btn-sec" disabled={ocupado || guardando} onClick={onQuitar}>Quitar regla</button>}
       </div>
+      {aviso && <div className={aviso.ok ? 'rve-regla-aviso rve-ok' : 'rve-regla-aviso rve-regla-mal'} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</div>}
       <datalist id={listaId}>{sugerencias.map((s) => <option key={s} value={s} />)}</datalist>
     </form>
   )
@@ -113,10 +134,15 @@ export default function ConfigCliente({ grupo, cliente, data, onGuardado, onCerr
     return [...s].filter((x) => x && x !== 'Local').sort()
   }, [data, reglas])
 
-  const guardarRegla = (local, item, canal, delivery) => correr(async () => {
-    await api.rvPutRegla(cliente.id, { local, match: item.match, valor: item.valor, canal, delivery })
-    await onGuardado(cliente.id)
-  })
+  // Devuelve el error (texto) o null: la fila lo muestra al lado del botón.
+  // No espera la recarga del reporte (tarda varios segundos): la fila avisa apenas se guarda.
+  const guardarRegla = async (local, item, canal, delivery) => {
+    try {
+      await api.rvPutRegla(cliente.id, { local, match: item.match, valor: item.valor, canal, delivery })
+    } catch (e) { return msgError(e) }
+    Promise.resolve(onGuardado(cliente.id)).catch((e) => setError(msgError(e)))
+    return null
+  }
   const quitarRegla = (local, item) => correr(async () => {
     await api.rvDelRegla(cliente.id, { local, match: item.match, valor: item.valor })
     await onGuardado(cliente.id)
@@ -193,6 +219,12 @@ export default function ConfigCliente({ grupo, cliente, data, onGuardado, onCerr
             Los métodos de cobro del mes y las cajas cargadas a mano (DCSMART), con su monto. Lo que no tiene regla va a "Local" salvo que
             sea una app de delivery (Rappi, Pedidos Ya…), que se detecta sola. Las cajas de TapTap o Fudo se asignan por método de cobro.
           </p>
+          {(data.cierres || []).some((c) => c.mes === data.mes) && (
+            <p className="rve-error" role="status">
+              {mesEnPalabras(data.mes)} está cerrado: el reporte de ese mes muestra la foto del cierre. Las reglas se guardan,
+              pero se ven en el reporte cuando lo reabras.
+            </p>
+          )}
           {data.cliente.locales.map((local) => {
             const items = itemsDe(local)
             return (
@@ -202,9 +234,10 @@ export default function ConfigCliente({ grupo, cliente, data, onGuardado, onCerr
                 {items.map((item) => {
                   const regla = reglas.find((r) => r.local === local && r.match === item.match
                     && String(r.valor).trim().toLowerCase() === String(item.valor).trim().toLowerCase())
-                  const defecto = item.match === 'metodo' ? (canalesAuto({ detalles: [{ metodo: item.valor, monto: 1 }] })[0]?.nombre || '—') : '—'
+                  const auto = item.match === 'metodo' ? canalesAuto({ detalles: [{ metodo: item.valor, monto: 1 }] })[0] : null
+                  const defecto = item.match === 'metodo' ? (auto?.nombre || 'Local') : '—'
                   return (
-                    <FilaRegla key={`${item.match}:${item.valor}`} item={item} regla={regla} canalDefecto={defecto}
+                    <FilaRegla key={`${item.match}:${item.valor}`} item={item} regla={regla} canalDefecto={defecto} deliveryDefecto={!!auto?.delivery}
                       sugerencias={sugerencias} listaId={`rve-sug-${local}`} ocupado={ocupado}
                       onGuardar={(canal, delivery) => guardarRegla(local, item, canal, delivery)}
                       onQuitar={() => quitarRegla(local, item)} />
