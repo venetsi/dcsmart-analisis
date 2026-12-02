@@ -41,7 +41,9 @@ const LOCAL = 'Local'
 
 // Fudo escribe 'Pedido Ya' (singular) y antepone 'Online' a lo cobrado por la app
 // ('Online Rappi'): ES_APP_RE (igual a gestión) no toma ninguno de los dos.
-const ALIAS_APP_RE = /^(online\s+)?(rappi|pedidos?\s*ya|peya|mp\s*delivery|uber\s*eats)(\s+efectivo)?$/i
+// Morfy (02/12/2026, pedido del usuario): app automática solo en el Reporte de Ventas;
+// gestión y el cuadro Total ingresos no la tienen en su lista.
+const ALIAS_APP_RE = /^(online\s+)?(rappi|pedidos?\s*ya|peya|mp\s*delivery|uber\s*eats|morfy)(\s+efectivo)?$/i
 
 // ¿El método de cobro es una app de delivery?
 export function esApp(metodo) {
@@ -86,6 +88,7 @@ function nombreApp(metodo) {
   if (base === 'pedidosya' || base === 'pedidoya' || base === 'peya') return 'Pedidos Ya'
   if (base === 'mpdelivery') return 'MP Delivery'
   if (base === 'ubereats') return 'Uber Eats'
+  if (base === 'morfy') return 'Morfy'
   return metodo.trim()
 }
 

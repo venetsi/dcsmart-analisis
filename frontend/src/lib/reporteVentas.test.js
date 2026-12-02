@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseNumeroAR, fmtAR, canalesAuto, armarLocal, armarReporte, snapshotDe, ticketsAuto, autoDeLocal, armarPorLocal, mediosDePago, turnosDe, modalidadesDe, hojasRv, paginasRv } from './reporteVentas.js'
+import { parseNumeroAR, fmtAR, canalesAuto, canalDeMetodo, armarLocal, armarReporte, snapshotDe, ticketsAuto, autoDeLocal, armarPorLocal, mediosDePago, turnosDe, modalidadesDe, hojasRv, paginasRv } from './reporteVentas.js'
 
 test('parseNumeroAR lee los formatos de los decks', () => {
   assert.equal(parseNumeroAR('55.114.440'), 55114440)
@@ -631,4 +631,12 @@ test('modalidades: llegan de la API a la hoja del local (01/12)', () => {
   }
   const l = armarPorLocal(data).ROA
   assert.deepEqual(l.modalidades.filas.map((f) => [f.nombre, f.venta, f.inc]), [['Salón', 90, 90], ['Mostrador', 10, 10]])
+})
+
+test('canalesAuto: Morfy es app (delivery) y sale de Local; una regla la sigue mandando', () => {
+  const c = canalesAuto({ detalles: [{ metodo: 'Morfy', monto: 115250 }, { metodo: 'MORFY', monto: 50 }, { metodo: 'Efectivo', monto: 999 }], cajasOrigen: [], reglas: [] })
+  assert.deepEqual(c, [{ nombre: 'Morfy', valor: 115300, delivery: true }])
+  assert.deepEqual(canalDeMetodo('morfy'), { nombre: 'Morfy', delivery: true })
+  const r = canalesAuto({ detalles: [{ metodo: 'Morfy', monto: 10 }], reglas: [{ match: 'metodo', valor: 'Morfy', canal: 'Descuentos', delivery: false }] })
+  assert.deepEqual(r, [{ nombre: 'Descuentos', valor: 10, delivery: false }])
 })
