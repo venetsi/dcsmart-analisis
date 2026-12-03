@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { HOJAS_IM, SECCIONES_LINEA, rangoInforme, lineaOk, hojasOk, indicadoresOk, textoOk, datoIm, trasladoOk, accionTraslado } from './informeMensual.js'
+import { HOJAS_IM, SECCIONES_LINEA, CLASIFICACIONES_PYL, MSG_FALTA_CLASIF, rangoInforme, lineaOk, hojasOk, indicadoresOk, textoOk, datoIm, trasladoOk, accionTraslado } from './informeMensual.js'
 
-const base = { local: 'EVELIA', mes: '2026-09', hoja: 'pyl', seccion: 'otros', concepto: 'Seguro', monto: 1000, monto2: null }
+const base = { local: 'EVELIA', mes: '2026-09', hoja: 'pyl', seccion: 'otros', concepto: 'Seguro', monto: 1000, monto2: null, clasificacion_pyl: 'Gastos Operativos' }
 
 test('lineaOk: acepta una línea pyl válida con defaults', () => {
   const r = lineaOk(base)
@@ -122,4 +122,25 @@ test('accionTraslado: mover la corrección a la clave nueva o borrarla', () => {
   assert.deepEqual(accionTraslado(fila, { de: 'otros|alarma', a: 'cmv|alarma', sub: null }, false).cambio.sub, 'alimentos')
   // fuera del CMV, sin tipo
   assert.equal(accionTraslado({ ...fila, seccion: 'cmv', sub: 'bebidas' }, { de: 'cmv|alarma', a: 'otros|alarma', sub: null }, false).cambio.sub, null)
+})
+
+test('lineaOk: Clasificación P&L obligatoria al crear una línea a mano del P&L', () => {
+  assert.deepEqual(lineaOk({ ...base, clasificacion_pyl: undefined }), { ok: false, error: MSG_FALTA_CLASIF })
+  assert.deepEqual(lineaOk({ ...base, clasificacion_pyl: '' }), { ok: false, error: MSG_FALTA_CLASIF })
+  assert.equal(lineaOk(base).linea.clasificacion_pyl, 'Gastos Operativos')
+  for (const c of CLASIFICACIONES_PYL) assert.equal(lineaOk({ ...base, clasificacion_pyl: c }).ok, true)
+})
+test('lineaOk: Clasificación P&L desconocida es error', () => {
+  assert.equal(lineaOk({ ...base, clasificacion_pyl: 'Sin Clasificación P&L' }).ok, false)
+  assert.equal(lineaOk({ ...base, clasificacion_pyl: 'Ventas' }).ok, false)
+})
+test('lineaOk: una línea vieja sin clasificación se puede seguir editando', () => {
+  const r = lineaOk({ ...base, id: 7, clasificacion_pyl: null })
+  assert.equal(r.ok, true)
+  assert.equal(r.linea.clasificacion_pyl, null)
+})
+test('lineaOk: correcciones, cash flow y deuda no guardan clasificación', () => {
+  assert.equal(lineaOk({ ...base, corrige: 'otros|seguro', clasificacion_pyl: undefined }).linea.clasificacion_pyl, null)
+  assert.equal(lineaOk({ ...base, corrige: 'otros|seguro' }).linea.clasificacion_pyl, null)
+  assert.equal(lineaOk({ ...base, hoja: 'cashflow', local: null, seccion: 'pagar' }).linea.clasificacion_pyl, null)
 })

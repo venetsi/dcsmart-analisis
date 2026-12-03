@@ -828,7 +828,7 @@ test('buscarLineas: en el mes, a mano otros meses (con los montos de la última 
 
   assert.deepEqual(buscar('ALQ'), {
     enMes: [], gestion: [],
-    aMano: [{ seccion: 'alquiler', concepto: 'Alquiler', sub: null, monto: null, monto2: 1550, mes: '2026-01' }],
+    aMano: [{ seccion: 'alquiler', concepto: 'Alquiler', sub: null, monto: null, monto2: 1550, mes: '2026-01', clasificacion_pyl: null }],
   })
   // Sin texto: solo lo cargado a mano otros meses.
   assert.equal(buscar('').aMano.length, 1)

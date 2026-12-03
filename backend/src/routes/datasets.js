@@ -7,6 +7,7 @@ import { armarTotalIngresos, ES_APP_CANAL } from '../lib/totalIngresos.js'
 import { crearIpcDivisiones } from '../lib/ipcDivisiones.js'
 // Las provisorias de gestión 2.0 (fijos y variables sin factura todavía) suman marcadas (pedido del usuario, 30/11).
 import { leerProvisorias, sumarAGastos, totalProvisorio } from '../lib/provisorias.js'
+import { leerLineasManuales } from '../lib/lineasManualesPyl.js'
 
 const leerIpcDivisiones = crearIpcDivisiones()
 
@@ -211,6 +212,8 @@ export default async function (fastify) {
     const APP_RE = ES_APP_CANAL.source // la misma regex sirve en BigQuery (RE2); el nombre va en minúsculas
 
     const provisoriasP = leerProvisorias(fastify.gestionLectura, { desde, hasta, local, grupo }, req.log)
+    // Líneas agregadas a mano en el Informe Mensual, en la Clasificación P&L que se les eligió (03/12).
+    const manualesP = leerLineasManuales(fastify.analyticsDb, { mes, local, grupo }, req.log)
     const [[ventasRows], [origenRows], [gastosRows], [cajasRows], [cobrosRows], [ingresosRows], [tiposRows]] = await Promise.all([
       fastify.bq.query({
         query: `SELECT CAST(ROUND(SUM(total)) AS INT64) total,
@@ -270,6 +273,7 @@ export default async function (fastify) {
     ])
 
     const v = plainRows(ventasRows)[0] || {}
+    const manuales = await manualesP
     const tiposLocal = plainRows(tiposRows).map((r) => r.tipo_local)
     const cajas = plainRows(cajasRows).map((r) => ({ ...r, total: Number(r.total || 0), efectivo: Number(r.efectivo || 0), fiscal: Number(r.fiscal || 0) }))
     const ingresos = armarTotalIngresos({
@@ -294,11 +298,13 @@ export default async function (fastify) {
       tipos_local: tiposLocal,
       ipc,
       // Cada línea lleva `provisorio`: lo que de su total son provisorias abiertas (fijos y variables sin factura).
-      gastos: sumarAGastos(plainRows(gastosRows).map(r => ({
+      // Las cargadas a mano en el Informe Mensual llevan `manual` (su total) bajo un rubro propio.
+      gastos: [...sumarAGastos(plainRows(gastosRows).map(r => ({
         clasificacion: r.clasificacion_pyl || null,
         rubro: r.rubro || '(sin rubro)', categoria: r.categoria || '(sin categoría)',
         total: Number(r.total || 0), fiscal: Number(r.fiscal || 0), efectivo: Number(r.efectivo || 0)
-      })), await provisoriasP)
+      })), await provisoriasP), ...manuales.gastos],
+      manuales_sin_clasificar: manuales.sinClasificar
     }
   })
 

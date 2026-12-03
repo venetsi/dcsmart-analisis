@@ -410,6 +410,16 @@ export default function PyLPage() {
                     Incluye {fmtPesos(t.provisorio)} de provisorias: fijos y variables cuya factura todavía no llegó, estimados con la del mes anterior.
                   </div>
                 )}
+                {t?.manual !== 0 && t?.manual != null && (
+                  <div className="pyl-card-sub pyl-provisorio-aviso">
+                    Incluye {fmtPesos(t.manual)} cargados a mano en el Informe Mensual (rubro «Cargado a mano»).
+                  </div>
+                )}
+                {t?.manualesSinClasificar > 0 && (
+                  <div className="pyl-card-sub pyl-provisorio-aviso">
+                    {t.manualesSinClasificar === 1 ? 'Hay 1 línea cargada' : `Hay ${t.manualesSinClasificar} líneas cargadas`} a mano en el Informe Mensual sin Clasificación P&amp;L: no suman acá hasta que se la elijan.
+                  </div>
+                )}
               </div>
               <button type="button" className="pyl-btn-sec pyl-noprint" onClick={abrirTodo}>
                 {todasAbiertas ? 'Cerrar todo' : 'Abrir todo'}

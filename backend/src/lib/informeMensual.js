@@ -14,6 +14,12 @@ export const SECCIONES_LINEA = {
   deuda: ['deuda', 'venta_periodo'],
 }
 
+// Clasificaciones P&L que puede llevar una línea a mano (las de frontend/src/lib/pyl.js menos "Sin Clasificación
+// P&L"). "No P&L" = se ve aparte en el P&L y no suma.
+export const CLASIFICACIONES_PYL = ['CMV', 'Labor', 'Gastos Operativos', 'Depreciaciones y Amortizaciones', 'Resultado Financiero',
+  'Imp. Ganancias', 'Capex', 'Retiro Socios', 'Aportes de Capital', 'Impuestos', 'No P&L']
+export const MSG_FALTA_CLASIF = 'Elegí la Clasificación P&L de la línea.'
+
 const esMonto = (v) => v === null || v === undefined || (typeof v === 'number' && Number.isFinite(v))
 const err = (error) => ({ ok: false, error })
 
@@ -52,11 +58,20 @@ export function lineaOk(body) {
     if (!SUBS_CMV.includes(sub)) return err('El tipo de CMV no es válido.')
   }
 
+  // Clasificación P&L: solo en líneas agregadas a mano al P&L. Obligatoria al crearlas; las de antes del 03/12 no
+  // la tienen y se pueden seguir editando hasta que alguien la elija.
+  // En las demás (correcciones, cash flow, deuda) no se guarda.
+  const llevaClasif = hoja === 'pyl' && !corrige
+  const clasif = !llevaClasif || body.clasificacion_pyl == null || body.clasificacion_pyl === '' ? null : body.clasificacion_pyl
+  if (clasif !== null && !CLASIFICACIONES_PYL.includes(clasif)) return err('La Clasificación P&L no es válida.')
+  if (llevaClasif && id == null && clasif === null) return err(MSG_FALTA_CLASIF)
+
   return {
     ok: true,
     linea: {
       ...(id != null ? { id } : {}),
       local, mes, hoja, seccion, concepto, corrige,
+      clasificacion_pyl: clasif,
       monto: body.monto ?? null,
       monto2: body.monto2 ?? null,
       oculta: body.oculta === true,
