@@ -137,6 +137,9 @@
 .ime-form-tit b { font-size: 14px; }
 .ime-form-tit small { font-size: 11px; color: var(--txt3); }
 .ime-form-montos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ime-form-clasif { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-weight: 700; color: var(--txt2); }
+.ime-form-clasif .ime-select { width: 100%; }
+.ime-select-falta { border-color: var(--bad-border); color: var(--bad); }
 .ime-form-montos label { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-weight: 700; color: var(--txt2); }
 .ime-form-bot { display: flex; gap: 8px; flex-wrap: wrap; }
 .ime-secs { display: flex; flex-direction: column; gap: 14px; }

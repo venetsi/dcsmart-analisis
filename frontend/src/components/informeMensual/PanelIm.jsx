@@ -10,12 +10,26 @@ import { CampoNum } from '../reporteVentas/PanelDatos.jsx'
 import { SECCIONES, SECCION, claveLinea } from '../../lib/informe.js'
 import { GRUPOS_SECCION, buscarLineas, cashflowDe, deudaDe, resumenDe } from '../../lib/informeMensual.js'
 import { fmtNumIm, fmtPesosIm, mesEnPalabrasIm } from '../../lib/formatosIm.js'
+import { SECCIONES as SECCIONES_PYL } from '../../lib/pyl.js'
 
 export const MSG_CERRADO = 'El mes está cerrado. Reabrilo para hacer cambios.'
 const OBS_MAX = 280
 const COMENTARIO_MAX = 400
 const CONCEPTO_MAX = 80
 const MSG_SIN_MONTO = 'Escribí el monto con factura, sin factura o los dos.'
+const MSG_SIN_CLASIF = 'Elegí la Clasificación P&L: es donde la línea suma en la pantalla P&L.'
+// Clasificación P&L de una línea a mano (03/12): en qué parte de la pantalla P&L suma. Las del P&L menos
+// "Sin Clasificación P&L"; "No P&L" se ve aparte y no suma.
+const CLASIFS_PYL = SECCIONES_PYL.filter((s) => !s.sinClasif).map((s) => [s.key, s.memo ? 'No va en el P&L' : s.titulo])
+function SelectClasif({ valor, disabled, etiqueta, onCambiar }) {
+  return (
+    <select className={`ime-select${valor ? '' : ' ime-select-falta'}`} value={valor || ''} disabled={disabled} aria-label={etiqueta}
+      title="Clasificación P&L: dónde suma esta línea en la pantalla P&L" onChange={(e) => onCambiar(e.target.value)}>
+      {!valor && <option value="" disabled>Clasificación P&amp;L…</option>}
+      {CLASIFS_PYL.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+    </select>
+  )
+}
 
 const num = (v) => {
   if (v == null || v === '') return null
@@ -410,7 +424,8 @@ function PanelLineas({ informe, im, pagina, interno, cerrado, ocupado, acciones,
     const body = {
       id: Number(f.id), local, mes, hoja: 'pyl', seccion: f.seccion, concepto: f.concepto,
       monto: num(f.monto), monto2: num(f.monto2), oculta: false,
-      sub: f.seccion === 'cmv' ? f.sub || 'alimentos' : null, orden: Number.isInteger(f.orden) ? f.orden : 0, ...cambios,
+      sub: f.seccion === 'cmv' ? f.sub || 'alimentos' : null, orden: Number.isInteger(f.orden) ? f.orden : 0,
+      clasificacion_pyl: f.clasificacion_pyl || null, ...cambios,
     }
     // Igual que al crearla: una línea a mano tiene que tener algún monto (para sacarla, "Borrar la línea").
     if (body.monto == null && body.monto2 == null) {
@@ -482,6 +497,7 @@ function PanelLineas({ informe, im, pagina, interno, cerrado, ocupado, acciones,
             : <span className="ime-ln-con" title={origenes ? `De gestión: ${origenes}` : undefined}>{l.concepto}</span>}
           <span className="ime-ln-tags">
             {manual && <Etiqueta tipo="mano">A MANO</Etiqueta>}
+            {manual && !filaManual(l.id)?.clasificacion_pyl && <Etiqueta tipo="falta">SIN CLASIFICACIÓN P&amp;L</Etiqueta>}
             {!manual && l.huerfana && <Etiqueta tipo="falta">YA NO ESTÁ EN GESTIÓN</Etiqueta>}
             {!manual && !l.huerfana && l.editado && <Etiqueta tipo="mano">CORREGIDA</Etiqueta>}
             {!manual && !l.huerfana && !l.editado && <Etiqueta tipo="auto">{deGestion}</Etiqueta>}
@@ -489,6 +505,9 @@ function PanelLineas({ informe, im, pagina, interno, cerrado, ocupado, acciones,
           </span>
         </div>
         {montos(l, manual)}
+        {manual && !editable && filaManual(l.id)?.clasificacion_pyl && (
+          <small className="ime-ln-nota">En el P&amp;L: {CLASIFS_PYL.find(([k]) => k === filaManual(l.id).clasificacion_pyl)?.[1]}</small>
+        )}
         {!manual && l.editado && !l.huerfana && (
           <small className="ime-ln-nota">En {deGestion === 'GESTIÓN' ? 'gestión' : 'el Reporte de Ventas'}: {fmtPesosIm(l.auto?.col1 || null)} y {fmtPesosIm(l.auto?.col2 || null)}{corr?.actualizado_por ? ` · corregida por ${corr.actualizado_por}` : ''}</small>
         )}
@@ -509,6 +528,13 @@ function PanelLineas({ informe, im, pagina, interno, cerrado, ocupado, acciones,
                 onChange={(e) => guardarManual(l, { sub: e.target.value })}>
                 {SUBS_CMV.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
               </select>
+            )}
+            {manual && (
+              <label className="ime-mover">
+                <span>En el P&amp;L</span>
+                <SelectClasif valor={filaManual(l.id)?.clasificacion_pyl} disabled={ocupado} etiqueta={`Clasificación P&L de ${l.concepto}`}
+                  onCambiar={(v) => guardarManual(l, { clasificacion_pyl: v })} />
+              </label>
             )}
             {manual && (
               <button type="button" className="rve-volver ime-rojo" disabled={ocupado} onClick={() => acciones.borrarLinea(Number(l.id))}>Borrar la línea</button>
@@ -646,6 +672,7 @@ function FormLinea({ inicial, secciones, ocupado, onError, onCancelar, onAgregar
   const [seccion, setSeccion] = useState(inicial.seccion)
   const [concepto, setConcepto] = useState(inicial.concepto)
   const [sub, setSub] = useState(inicial.sub || 'alimentos')
+  const [clasif, setClasif] = useState(inicial.clasificacion_pyl || '')
   const [col1, setCol1] = useState(num(inicial.monto))
   const [col2, setCol2] = useState(num(inicial.monto2))
   const [err, setErr] = useState('')
@@ -659,10 +686,11 @@ function FormLinea({ inicial, secciones, ocupado, onError, onCancelar, onAgregar
     const v2 = 'col2' in extra ? extra.col2 : col2
     if (!c) return setErr('Escribí el concepto de la línea.')
     if (v1 == null && v2 == null) return setErr(MSG_SIN_MONTO)
+    if (!clasif) return setErr(MSG_SIN_CLASIF)
     setErr('')
     enviando.current = true
     try {
-      await onAgregar({ seccion, concepto: c, monto: v1, monto2: v2, sub: seccion === 'cmv' ? sub : null })
+      await onAgregar({ seccion, concepto: c, monto: v1, monto2: v2, sub: seccion === 'cmv' ? sub : null, clasificacion_pyl: clasif })
     } finally { enviando.current = false }
   }
   return (
@@ -687,6 +715,9 @@ function FormLinea({ inicial, secciones, ocupado, onError, onCancelar, onAgregar
           {SUBS_CMV.map(([k, tx]) => <option key={k} value={k}>{tx}</option>)}
         </select>
       )}
+      <label className="ime-form-clasif"><span>En el P&amp;L suma en</span>
+        <SelectClasif valor={clasif} etiqueta="Clasificación P&L de la línea" onCambiar={(v) => { setClasif(v); setErr('') }} />
+      </label>
       <div className="ime-form-montos">
         <label><span>Con factura</span>
           <CampoNum valor={col1} etiqueta={`${concepto}, con factura`} placeholder="—" escapeRestaura={false}

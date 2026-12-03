@@ -1022,7 +1022,7 @@ export function buscarLineas({ informe, im, local, texto = '', secciones = null,
     if (vistas.has(k)) continue
     const previa = ultimas.get(k)
     if (!previa || x.mes > previa.mes) {
-      ultimas.set(k, { seccion: x.seccion, concepto: x.concepto, sub: subDe(x), monto: num(x.monto), monto2: num(x.monto2), mes: x.mes })
+      ultimas.set(k, { seccion: x.seccion, concepto: x.concepto, sub: subDe(x), monto: num(x.monto), monto2: num(x.monto2), mes: x.mes, clasificacion_pyl: x.clasificacion_pyl || null })
     }
   }
   const aMano = [...ultimas.values()].sort((a, b) => b.mes.localeCompare(a.mes) || a.concepto.localeCompare(b.concepto, 'es'))

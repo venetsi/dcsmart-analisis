@@ -116,3 +116,22 @@ test('sueldos de las tarjetas: Labor más el rubro Sueldos que quedó en gastos 
   assert.equal(t.laborKpi, 250)
   assert.equal(t.primeCostPct, 60)
 })
+
+test('líneas a mano del Informe Mensual: suman en su clasificación y se cuentan aparte (sin lo de No P&L)', () => {
+  const p = buildPyl({
+    ...datos,
+    gastos: [
+      ...datos.gastos,
+      { clasificacion: 'Gastos Operativos', rubro: 'Cargado a mano (Informe Mensual)', categoria: 'Alquiler', total: 150, fiscal: 100, efectivo: 50, manual: 150 },
+      { clasificacion: 'No P&L', rubro: 'Cargado a mano (Informe Mensual)', categoria: 'Préstamo', total: 70, fiscal: 70, efectivo: 0, manual: 70 },
+    ],
+    manuales_sin_clasificar: 2,
+  })
+  const base = buildPyl(datos)
+  assert.equal(p.totales.manual, 150)
+  assert.equal(p.totales.manualesSinClasificar, 2)
+  assert.equal(p.totales.ebitda, base.totales.ebitda - 150)
+  assert.equal(p.totales.remanente, base.totales.remanente - 150)
+  assert.ok(p.sec('Gastos Operativos').rubros.some((r) => r.rubro === 'Cargado a mano (Informe Mensual)' && r.total === 150))
+  assert.equal(base.totales.manual, 0)
+})

@@ -126,6 +126,9 @@ export function buildPyl(data) {
       laborKpi, ebitda, depreciaciones, ebit, financiero, rfn, ganancias, utilidad,
       capex, retiros, aportes, impuestos, remanente,
       provisorio: secciones.reduce((t, s) => t + s.provisorio, 0),
+      // Lo cargado a mano en el Informe Mensual (03/12), sin lo que va fuera del P&L.
+      manual: secciones.filter((s) => !s.memo).reduce((t, s) => t + s.lineas.reduce((x, l) => x + Number(l.manual || 0), 0), 0),
+      manualesSinClasificar: Number(data.manuales_sin_clasificar || 0),
       // Nombres de antes, para las tarjetas y el gráfico.
       resultadoEconomico: ebitda, resultadoMes: remanente,
       foodCostPct: pct(cmv), laborPct: pct(laborKpi), primeCostPct: pct(cmv + laborKpi),
