@@ -33,14 +33,33 @@ test('columnas por tipo de comprobante: CM (Caja Mayor) es efectivo', () => {
   assert.equal(columnaDeTipo('FF'), null)
 })
 
-test('la misma categoría en dos rubros es un solo renglón (Bebidas sin alcohol)', () => {
+test('CMV: la misma categoría en rubros de distinto tipo son dos renglones, como gestión (LORETO nov-26)', () => {
   const inf = construirInforme({ auto: auto([
-    { rubro: 'CMV Alimentos', categoria: 'Bebidas sin alcohol', tipo: 'A', total: 369000 },
-    { rubro: 'CMV Bebidas', categoria: 'Bebidas sin alcohol', tipo: 'A', total: 232188 },
-  ]) })
+    { rubro: 'CMV Alimentos', categoria: 'Cafeteria', tipo: 'A', total: 663685 },
+    { rubro: 'CMV Bebidas', categoria: 'Cafeteria', tipo: 'A', total: 339042 },
+    { rubro: 'CMV Bebidas', categoria: 'Vermu', tipo: 'A', total: 168000 },
+  ]), datos: { ajustes: { 'cmv|vermu': { col1: 100 }, 'cmv|cafeteria|bebidas': { col1: 300000 } } } })
   const cmv = inf.secciones.find((s) => s.key === 'cmv')
-  assert.equal(cmv.lineas.length, 1)
-  assert.equal(cmv.lineas[0].total, 601188)
+  const por = Object.fromEntries(cmv.lineas.map((l) => [l.clave, l]))
+  assert.deepEqual(Object.keys(por).sort(), ['cmv|cafeteria', 'cmv|cafeteria|bebidas', 'cmv|vermu'])
+  assert.equal(por['cmv|cafeteria'].sub, 'alimentos')
+  assert.equal(por['cmv|cafeteria'].total, 663685)
+  assert.equal(por['cmv|cafeteria|bebidas'].sub, 'bebidas')
+  // Las correcciones siguen con su clave: la de siempre si no choca, la nueva si choca.
+  assert.equal(por['cmv|vermu'].total, 100)
+  assert.equal(por['cmv|cafeteria|bebidas'].total, 300000)
+  assert.equal(inf.valores.cmv.alimentos, 663685)
+  assert.equal(inf.valores.cmv.bebidas, 300100)
+})
+
+test('fuera del CMV, la misma categoría en dos rubros sigue siendo un solo renglón', () => {
+  const inf = construirInforme({ auto: auto([
+    { rubro: 'Gastos', categoria: 'Limpieza', tipo: 'A', total: 1000 },
+    { rubro: 'Mantenimiento', categoria: 'Limpieza', tipo: 'A', total: 500 },
+  ]) })
+  const lineas = inf.secciones.flatMap((s) => s.lineas).filter((l) => l.concepto === 'Limpieza')
+  assert.equal(lineas.length, 1)
+  assert.equal(lineas[0].total, 1500)
 })
 
 test('una regla del grupo cambia sección y nombre', () => {

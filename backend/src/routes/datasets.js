@@ -8,6 +8,7 @@ import { crearIpcDivisiones } from '../lib/ipcDivisiones.js'
 // Las provisorias de gestión 2.0 (fijos y variables sin factura todavía) suman marcadas (pedido del usuario, 30/11).
 import { leerProvisorias, sumarAGastos, totalProvisorio } from '../lib/provisorias.js'
 import { leerLineasManuales } from '../lib/lineasManualesPyl.js'
+import { pagosConReparto } from '../lib/pagosReparto.js'
 
 const leerIpcDivisiones = crearIpcDivisiones()
 
@@ -41,6 +42,8 @@ const FECHA_PERIODO = 'COALESCE(periodo_dia, fecha_dia)'
 
 export default async function (fastify) {
   const DS = fastify.bqDataset
+  // Pagos con el reparto de gestión: el CMV y cada rubro suman solo su parte (07/12).
+  const PAGOS = pagosConReparto(DS, fastify.bqDatasetCdc)
 
   // GET /api/data/grupos — lista de grupos (apps) para la pantalla de selección
   //
@@ -81,9 +84,9 @@ export default async function (fastify) {
         params: base
       }),
       fastify.bq.query({
-        query: `SELECT COUNTIF(ingresa_egreso = 'EGRESO') AS n, COALESCE(SUM(${GASTO_NETO}),0) AS total,
+        query: `SELECT COUNT(DISTINCT IF(ingresa_egreso = 'EGRESO', id, NULL)) AS n, COALESCE(SUM(${GASTO_NETO}),0) AS total,
                        COALESCE(SUM(IF(STARTS_WITH(UPPER(rubro),'CMV'), ${GASTO_NETO}, 0)),0) AS cmv
-                FROM ${DS}.vw_pagos
+                FROM ${PAGOS}
                 WHERE ${ES_GASTO} AND ${FECHA_PERIODO} BETWEEN @desde AND @hasta${gCond}`,
         params: base
       }),
@@ -96,7 +99,7 @@ export default async function (fastify) {
       fastify.bq.query({
         query: `SELECT DATE_TRUNC(fecha_dia, WEEK(MONDAY)) AS semana, SUM(${GASTO_NETO}) AS pagos,
                        SUM(IF(STARTS_WITH(UPPER(rubro),'CMV'), ${GASTO_NETO}, 0)) AS cmv
-                FROM ${DS}.vw_pagos
+                FROM ${PAGOS}
                 WHERE ${ES_GASTO} AND fecha_dia BETWEEN @desdeLb AND @hasta${gCond}
                 GROUP BY 1 ORDER BY 1`,
         params: base
@@ -205,10 +208,9 @@ export default async function (fastify) {
     // Mismo alcance que vw_*: el local o el grupo por NOMBRE (dim_locales / dim_apps).
     const scopeLA = local ? ' AND l.nombre = @local' : (grupo ? ' AND a.nombre = @grupo' : '')
     const JOIN_LA = `JOIN ${CDC}.dim_locales l ON l.id = c.id_local JOIN ${CDC}.dim_apps a ON a.id = l.id_app`
-    // El gasto con su Clasificación P&L (rubcat.clasificacion_pyl, Trello #372): vw_pagos + el rubcat del pago.
-    const PAGOS_CLASIF = `(SELECT v.*, r.clasificacion_pyl FROM ${DS}.vw_pagos v
-                            LEFT JOIN ${CDC}.raw_pagos rp ON rp.id = v.id
-                            LEFT JOIN ${CDC}.public_rubcat r ON r.id = rp.id_rubcat)`
+    // El gasto con su Clasificación P&L (rubcat.clasificacion_pyl, Trello #372), con el
+    // reparto de gestión: una factura repartida suma en cada rubro solo su parte (07/12).
+    const PAGOS_CLASIF = pagosConReparto(DS, CDC)
     const APP_RE = ES_APP_CANAL.source // la misma regex sirve en BigQuery (RE2); el nombre va en minúsculas
 
     const provisoriasP = leerProvisorias(fastify.gestionLectura, { desde, hasta, local, grupo }, req.log)
@@ -341,7 +343,7 @@ export default async function (fastify) {
       fastify.bq.query({
         query: `SELECT rubro, categoria, tipo,
                        CAST(ROUND(SUM(importe)) AS INT64) total
-                FROM ${DS}.vw_pagos
+                FROM ${pagosConReparto(DS, fastify.bqDatasetCdc)}
                 WHERE ingresa_egreso = 'EGRESO' AND fecha_dia BETWEEN @desde AND @hasta${scopeCond}
                 GROUP BY 1, 2, 3 ORDER BY total DESC`,
         params

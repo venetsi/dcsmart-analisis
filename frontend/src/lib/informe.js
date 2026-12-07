@@ -115,6 +115,15 @@ const suma = (a, b) => ({ total: a.total + b.total, col1: a.col1 + b.col1, col2:
 const cero = () => ({ total: 0, col1: 0, col2: 0 })
 const resta = (a, b) => ({ total: a.total - b.total, col1: a.col1 - b.col1, col2: a.col2 - b.col2 })
 export const claveLinea = (seccion, concepto) => `${seccion}|${norm(concepto)}`
+// El renglón de una línea: sección + concepto, y en el CMV además el tipo (alimentos,
+// bebidas, mov. de stock). Cafetería de CMV Alimentos y Cafetería de CMV Bebidas son
+// dos renglones, como en gestión (hotfix 07/12, LORETO nov-26). Alimentos queda con
+// la clave de siempre. Para juntar líneas entre meses, locales o a mano; la clave
+// GUARDADA de cada línea es `clave`.
+export const claveRenglon = (l) => {
+  const k = claveLinea(l.seccion, l.concepto)
+  return l.seccion === 'cmv' && l.sub && l.sub !== 'alimentos' ? `${k}|${l.sub}` : k
+}
 
 // ── Construcción ─────────────────────────────────────────────────────────────
 
@@ -128,13 +137,34 @@ export function construirInforme({ auto = {}, reglas = [], datos = {} } = {}) {
   const reglaDe = new Map(reglas.map((r) => [`${norm(r.rubro)}|${norm(r.categoria)}`, r]))
 
   // 1) Líneas automáticas, agrupadas por (sección, concepto): la misma
-  //    categoría puede venir de dos rubros (Bebidas sin alcohol está en CMV
-  //    Alimentos y en CMV Bebidas) y en la planilla es un solo renglón.
+  //    categoría puede venir de dos rubros y es un solo renglón. En el CMV no
+  //    si los rubros son de distinto tipo: Cafetería de CMV Alimentos y de CMV
+  //    Bebidas van separadas, cada una en su parte (como gestión, 07/12). La que
+  //    no es de alimentos lleva el tipo en la clave solo cuando choca, así las
+  //    correcciones guardadas con la clave de siempre (cmv|vermu) no se pierden.
   const lineas = new Map()
   const excluidos = []
   const tiposSinClasificar = new Map()
-  const agregar = (seccion, concepto, col, monto, extra = {}) => {
+  const destino = (g) => {
+    const regla = reglaDe.get(`${norm(g.rubro)}|${norm(g.categoria)}`)
+    const seccion = regla?.seccion || seccionPorDefecto(g.rubro, g.categoria)
+    const concepto = regla?.concepto || g.categoria || g.rubro
+    return { seccion, concepto, sub: seccion === 'cmv' ? subCmv(g.rubro) : undefined }
+  }
+  const subsCmv = new Map() // clave de siempre → tipos de CMV que la usan este mes
+  for (const g of auto.gastos || []) {
+    if (!n(g.total)) continue
+    const d = destino(g)
+    if (d.seccion !== 'cmv') continue
+    const k = claveLinea(d.seccion, d.concepto)
+    subsCmv.set(k, (subsCmv.get(k) || new Set()).add(d.sub))
+  }
+  const claveAuto = (seccion, concepto, sub) => {
     const k = claveLinea(seccion, concepto)
+    return seccion === 'cmv' && sub !== 'alimentos' && (subsCmv.get(k)?.size || 0) > 1 ? `${k}|${sub}` : k
+  }
+  const agregar = (seccion, concepto, col, monto, extra = {}) => {
+    const k = claveAuto(seccion, concepto, extra.sub)
     const l = lineas.get(k) || { clave: k, seccion, concepto, auto: cero(), rubros: new Map(), sub: extra.sub, origen: 'auto' }
     l.auto.total += monto
     if (col === 2) l.auto.col2 += monto
@@ -169,9 +199,7 @@ export function construirInforme({ auto = {}, reglas = [], datos = {} } = {}) {
   for (const g of auto.gastos || []) {
     const monto = n(g.total)
     if (!monto) continue
-    const regla = reglaDe.get(`${norm(g.rubro)}|${norm(g.categoria)}`)
-    const seccion = regla?.seccion || seccionPorDefecto(g.rubro, g.categoria)
-    const concepto = regla?.concepto || g.categoria || g.rubro
+    const { seccion, concepto, sub } = destino(g)
     const col = columnaDeTipo(g.tipo)
     if (col === null) {
       const t = g.tipo || '(vacío)'
@@ -181,9 +209,9 @@ export function construirInforme({ auto = {}, reglas = [], datos = {} } = {}) {
       excluidos.push({ rubro: g.rubro, categoria: g.categoria, tipo: g.tipo, total: monto })
       continue
     }
-    agregar(seccion, concepto, col ?? 1, monto, { rubro: g.rubro, categoria: g.categoria, sub: seccion === 'cmv' ? subCmv(g.rubro) : undefined })
+    agregar(seccion, concepto, col ?? 1, monto, { rubro: g.rubro, categoria: g.categoria, sub })
     // Trello #374: un Fijos/Variables sin factura al cierre, estimado con el mes anterior (⚠️ en el informe).
-    if (g.estimado) lineas.get(claveLinea(seccion, concepto)).estimado = true
+    if (g.estimado) lineas.get(claveAuto(seccion, concepto, sub)).estimado = true
   }
 
   // 2) Ajustes a mano sobre las automáticas: un monto corregido pisa el de

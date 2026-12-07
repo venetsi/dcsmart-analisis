@@ -13,6 +13,7 @@ import { rangoInforme, lineaOk, hojasOk, indicadoresOk, textoOk, datoIm, traslad
 // Trello #374: el IVA del informe es el del costo impositivo (débito − crédito), por local y mes.
 import { TIPOS as TIPOS_FISCALES, calcularLocal } from '../lib/costoImpositivo.js'
 import { provisoriasPorLocalMes } from '../lib/provisorias.js'
+import { pagosConReparto } from '../lib/pagosReparto.js'
 
 // { [nombre del local]: { 'YYYY-MM': iva AP } } con la misma cuenta que la pantalla Costo impositivo (facturas por
 // período, cajas por fecha de inicio). Un mes sin cajas ni facturas fiscales no tiene número (queda lo de gestión).
@@ -147,12 +148,13 @@ export default async function (fastify) {
         params
       }),
       // Gastos por PERÍODO (el mes al que se imputa la factura), no por fecha de factura.
-      // Las notas de crédito restan (el agregado es NETO, igual que en gestión).
+      // Las notas de crédito restan (el agregado es NETO, igual que en gestión). Con el
+      // reparto: una factura repartida entre rubros suma en cada uno su parte (07/12).
       bq({
         query: `SELECT local, FORMAT_DATE('%Y-%m', COALESCE(periodo_dia, fecha_dia)) mes, rubro, categoria, tipo,
                        CAST(ROUND(SUM(CASE WHEN ingresa_egreso = 'EGRESO' THEN importe
                                            WHEN STARTS_WITH(tipo, 'NC') THEN -importe ELSE 0 END)) AS INT64) total
-                  FROM ${DS}.vw_pagos
+                  FROM ${pagosConReparto(DS, fastify.bqDatasetCdc)}
                  WHERE ${where} AND COALESCE(periodo_dia, fecha_dia) BETWEEN @desde AND @hasta
                  GROUP BY 1, 2, 3, 4, 5
                 HAVING total != 0
