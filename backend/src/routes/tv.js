@@ -268,9 +268,10 @@ export default async function (fastify) {
                   SELECT DATE_SUB(desde, INTERVAL 30 DAY) AS desde, desde AS hasta FROM periodo_actual
                 ),
                 cmv_local AS (
-                  SELECT p.id_local, SUM(p.importe) AS cmv
+                  SELECT p.id_local, SUM(p.importe * COALESCE(pr.porcentaje / 100, 1)) AS cmv
                   FROM ${DS_CDC}.raw_pagos p
-                  JOIN ${DS_CDC}.dim_rubcat rc ON rc.id = p.id_rubcat
+                  LEFT JOIN ${DS_CDC}.public_pago_rubcats pr ON pr.id_pago = p.id
+                  JOIN ${DS_CDC}.dim_rubcat rc ON rc.id = COALESCE(pr.id_rubcat, p.id_rubcat)
                   CROSS JOIN periodo_actual pa
                   WHERE UPPER(rc.rubro) LIKE 'CMV%' AND DATE(p.periodo) BETWEEN pa.desde AND pa.hasta
                     AND p.id_local IN ${GASTRO}
@@ -284,9 +285,10 @@ export default async function (fastify) {
                   GROUP BY id_local
                 ),
                 cmv_local_prev AS (
-                  SELECT p.id_local, SUM(p.importe) AS cmv
+                  SELECT p.id_local, SUM(p.importe * COALESCE(pr.porcentaje / 100, 1)) AS cmv
                   FROM ${DS_CDC}.raw_pagos p
-                  JOIN ${DS_CDC}.dim_rubcat rc ON rc.id = p.id_rubcat
+                  LEFT JOIN ${DS_CDC}.public_pago_rubcats pr ON pr.id_pago = p.id
+                  JOIN ${DS_CDC}.dim_rubcat rc ON rc.id = COALESCE(pr.id_rubcat, p.id_rubcat)
                   CROSS JOIN periodo_anterior pp
                   WHERE UPPER(rc.rubro) LIKE 'CMV%' AND DATE(p.periodo) >= pp.desde AND DATE(p.periodo) < pp.hasta
                     AND p.id_local IN ${GASTRO}

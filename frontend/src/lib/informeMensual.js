@@ -11,7 +11,7 @@
 // Regla de oro (como en el Reporte de Ventas): lo que no está es null, nunca
 // 0. Un mes sin ventas ni gastos es null; un % sin base es null.
 
-import { construirInforme, sumarValores, armarResumen, claveLinea, norm, SECCIONES, SECCION, EGRESOS_RESUMEN } from './informe.js'
+import { construirInforme, sumarValores, armarResumen, claveLinea, claveRenglon, norm, SECCIONES, SECCION, EGRESOS_RESUMEN } from './informe.js'
 
 const LOCAL = 'Local' // el canal que queda como resto (igual que en lib/reporteVentas.js)
 
@@ -501,7 +501,7 @@ function consolidar(mes, lista) {
     for (const m of con) {
       for (const l of m.secciones.find((x) => x.key === s.key).lineas) {
         if (l.oculto) continue
-        const k = claveLinea(l.seccion, l.concepto)
+        const k = claveRenglon(l)
         const g = porClave.get(k) || { clave: k, seccion: l.seccion, concepto: l.concepto, sub: l.sub, ...ceroTriple(), porLocal: {} }
         Object.assign(g, sumaTriple(g, l))
         g.porLocal[m.local] = (g.porLocal[m.local] || 0) + l.total
@@ -676,7 +676,7 @@ function conceptosDe(m, grupo) {
     if (!grupo.secciones.includes(s.key)) continue
     for (const l of s.lineas) {
       if (l.oculto) continue
-      const k = claveLinea(l.seccion, l.concepto)
+      const k = claveRenglon(l)
       const c = out.get(k) || { clave: k, concepto: l.concepto, seccion: l.seccion, bloque: bloqueDe(grupo, l), total: 0, col1: 0, col2: 0 }
       if (l.estimado) c.estimado = true
       c.total = r2(c.total + n0(l.total))
@@ -1007,7 +1007,7 @@ export function buscarLineas({ informe, im, local, texto = '', secciones = null,
   const enMes = []
   const vistas = new Set()
   for (const x of lineasDe(l.meses?.[informe.mes])) {
-    vistas.add(claveLinea(x.seccion, x.concepto))
+    vistas.add(claveRenglon(x))
     if (q && pide(x.seccion) && coincide(x.concepto)) {
       enMes.push({ clave: x.clave, seccion: x.seccion, concepto: x.concepto, origen: x.origen, total: x.total ?? null })
     }
@@ -1018,7 +1018,7 @@ export function buscarLineas({ informe, im, local, texto = '', secciones = null,
   for (const x of im?.lineas || []) {
     if (x.hoja !== 'pyl' || x.local !== local || x.corrige || x.oculta || x.mes === informe.mes || x.mes > informe.mes) continue
     if (x.seccion === 'ventas' || !pide(x.seccion) || !coincide(x.concepto)) continue
-    const k = claveLinea(x.seccion, x.concepto)
+    const k = claveRenglon({ ...x, sub: subDe(x) })
     if (vistas.has(k)) continue
     const previa = ultimas.get(k)
     if (!previa || x.mes > previa.mes) {
@@ -1033,7 +1033,7 @@ export function buscarLineas({ informe, im, local, texto = '', secciones = null,
     const vistasG = new Set([...vistas, ...ultimas.keys()])
     for (const x of otros.flatMap(lineasDe)) {
       if (x.origen !== 'auto' || x.seccion === 'ventas' || !pide(x.seccion) || !coincide(x.concepto)) continue
-      const k = claveLinea(x.seccion, x.concepto)
+      const k = claveRenglon({ ...x, sub: subDe(x) })
       if (vistasG.has(k)) continue
       vistasG.add(k)
       gestion.push({ seccion: x.seccion, concepto: x.concepto, sub: x.seccion === 'cmv' ? x.sub || 'alimentos' : null })
