@@ -126,6 +126,9 @@ export const api = {
   ciFacturas: (idLocal, periodo) => request(`/costo-impositivo/facturas${toQueryString({ id_local: idLocal, ...periodo })}`),
   ciPutLocal: (body) => request('/costo-impositivo/local', { method: 'PUT', body }),
 
+  // Tablero ejecutivo, solo super_admin (ver routes/tablero_ejecutivo.js)
+  getTableroEjecutivo: (query) => request(`/tablero-ejecutivo${toQueryString(query)}`),
+
   getUsers: (search) => request(`/access/users${toQueryString({ search })}`),
   updateUserAccess: (id, body) => request(`/access/users/${id}`, { method: 'PUT', body })
 }

@@ -19,6 +19,7 @@ import reporteVentasRoutes from './routes/reporte_ventas.js'
 import informeMensualRoutes from './routes/informe_mensual.js'
 import tvRoutes from './routes/tv.js'
 import costoImpositivoRoutes from './routes/costo_impositivo.js'
+import tableroEjecutivoRoutes from './routes/tablero_ejecutivo.js'
 import { aceptarJsonVacio } from './lib/jsonVacio.js'
 
 // trustProxy: Cloud Run/Firebase Hosting están delante nuestro — sin esto, req.ip
@@ -64,6 +65,8 @@ await app.register(reporteManualRoutes, { prefix: '/api/reporte-manual' })
 await app.register(reporteVentasRoutes, { prefix: '/api/reporte-ventas' })
 await app.register(informeMensualRoutes, { prefix: '/api/informe-mensual' })
 await app.register(costoImpositivoRoutes, { prefix: '/api/costo-impositivo' })
+// KPIs macro de toda la plataforma, solo super_admin (lib/tableroEjecutivo.js).
+await app.register(tableroEjecutivoRoutes, { prefix: '/api/tablero-ejecutivo' })
 // Dashboard de la TV de oficina: si esta línea falta, la TV queda congelada en
 // "Sin conexión" sin que salte ninguna alarma (pasó del 25/09 al 05/10).
 await app.register(tvRoutes, { prefix: '/api/tv' })

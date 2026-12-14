@@ -75,6 +75,15 @@ function IcoLogout() {
   )
 }
 
+function IcoEjecutivo() {
+  return (
+    <svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="3 17 9 11 13 15 21 7"/>
+      <polyline points="15 7 21 7 21 13"/>
+    </svg>
+  )
+}
+
 function IcoInicio() {
   return (
     <svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -140,6 +149,12 @@ export default function Sidebar({ collapsed, mobileOpen, onNavigate }) {
         {item({ to: '/', label: 'Inicio', Icon: IcoInicio, end: true })}
         <div className="nav-section-label">Tableros</div>
         {TABLEROS.map(item)}
+        {user?.roles?.includes('super_admin') && (
+          <>
+            <div className="nav-section-label">Toda la plataforma</div>
+            {item({ to: '/tablero-ejecutivo', label: 'Tablero ejecutivo', Icon: IcoEjecutivo })}
+          </>
+        )}
         {user?.admin && (
           <>
             <div className="nav-section-label">Administración</div>
