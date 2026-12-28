@@ -9,7 +9,7 @@ import { Storage } from '@google-cloud/storage'
 import { crearLogosLocales } from '../lib/logosLocales.js'
 import { crearIpc } from '../lib/ipc.js'
 import {
-  okMes, rangoReporte, esInterno, normalizarDato, mesCerrable, nombresOk, logosOk, snapshotOk, datoEnSnapshot, okOrigenRegla,
+  okMes, rangoReporte, esInterno, normalizarDato, mesCerrableVentas, nombresOk, logosOk, snapshotOk, datoEnSnapshot, okOrigenRegla,
   datoLibre, datoRestaurable, obsOk, paginaOk, ipcOk, OBS_MAX, hojasRvOk,
 } from '../lib/reporteVentas.js'
 
@@ -412,9 +412,9 @@ export default async function (fastify) {
 
   fastify.post('/:id/cerrar', pre, async (req, reply) => {
     const id = idDe(req)
-    const { mes, snapshot } = req.body || {}
+    const { mes, snapshot, anticipado } = req.body || {}
     if (!id || !okMes(mes)) return reply.code(400).send({ error: 'mes (YYYY-MM) requerido' })
-    if (!mesCerrable(mes)) return reply.code(400).send({ error: 'Solo se cierran meses terminados.' })
+    if (!mesCerrableVentas(mes, anticipado)) return reply.code(400).send({ error: 'El mes todavía no terminó: hay que confirmar el cierre anticipado.' })
     if (!snapshotOk(snapshot)) return reply.code(400).send({ error: 'Falta la foto del mes (snapshot con sus locales).' })
     if (!(await getCli(id))) return reply.code(404).send({ error: 'Cliente no encontrado' })
     // Inserta, o vuelve a cerrar si había quedado abierto (la foto que se reemplaza

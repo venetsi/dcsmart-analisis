@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { esInterno, okDato, normalizarDato, mesCerrable, okMes, rangoReporte, nombresOk, snapshotOk, datoEnSnapshot, okOrigenRegla, datoLibre, obsOk, paginaOk, ipcOk, variacionesIpc, datoRestaurable, hojasRvOk } from './reporteVentas.js'
+import { esInterno, okDato, normalizarDato, mesCerrable, mesCerrableVentas, okMes, rangoReporte, nombresOk, snapshotOk, datoEnSnapshot, okOrigenRegla, datoLibre, obsOk, paginaOk, ipcOk, variacionesIpc, datoRestaurable, hojasRvOk } from './reporteVentas.js'
 
 test('esInterno: el is_admin externo no alcanza', () => {
   assert.equal(esInterno({ roles: ['dcsmart'] }), true)
@@ -14,6 +14,15 @@ test('okDato', () => {
 test('mesCerrable: solo meses terminados', () => {
   assert.equal(mesCerrable('2026-09', new Date('2026-10-20')), true)
   assert.equal(mesCerrable('2026-10', new Date('2026-10-20')), false)
+})
+test('mesCerrableVentas: el mes en curso solo si se confirmó; uno futuro nunca', () => {
+  const hoy = new Date('2026-10-20')
+  assert.equal(mesCerrableVentas('2026-09', undefined, hoy), true)
+  assert.equal(mesCerrableVentas('2026-10', undefined, hoy), false)
+  assert.equal(mesCerrableVentas('2026-10', 'si', hoy), false)
+  assert.equal(mesCerrableVentas('2026-10', true, hoy), true)
+  assert.equal(mesCerrableVentas('2026-11', true, hoy), false)
+  assert.equal(mesCerrableVentas('cualquiera', true, hoy), false)
 })
 test('okDato: el nombre no puede ser vacio ni solo espacios', () => {
   assert.equal(okDato('canal: '), false)

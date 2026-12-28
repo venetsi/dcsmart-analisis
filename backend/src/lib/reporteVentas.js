@@ -23,6 +23,10 @@ export const okDato = (d) => normalizarDato(d) !== null
 
 // Solo se cierra un mes ya terminado (en hora UTC, como el resto del sistema).
 export const mesCerrable = (mes, hoy = new Date()) => okMes(mes) && mes < hoy.toISOString().slice(0, 7)
+// El Reporte de Ventas también deja cerrar el mes en curso si se confirmó (anticipado).
+// Un mes futuro, nunca.
+export const mesCerrableVentas = (mes, anticipado, hoy = new Date()) =>
+  mesCerrable(mes, hoy) || (anticipado === true && okMes(mes) && mes === hoy.toISOString().slice(0, 7))
 
 // Primer día de enero del año anterior a `mes`, y último día de `mes`.
 export function rangoReporte (mes) {
