@@ -137,11 +137,13 @@ test('Local negativo bloquea el cierre', () => {
   const r = armarReporte({ cliente: { nombre: 'X', locales: ['X'] }, mes: '2026-09', porLocal: { X: l }, cierres: [], hoy: HOY })
   assert.equal(r.puedeCerrar, false); assert.match(r.motivos[0], /X: Local queda negativo/)
 })
-test('un mes que no terminó no se puede cerrar', () => {
+test('el mes en curso se puede cerrar y queda marcado; uno futuro no', () => {
   const l = armarLocal({ local: 'X', mes: '2026-10', auto: { meses: { '2026-10': { venta: 100 } }, canales: {} }, valores: [], cierres: [] })
   const r = armarReporte({ cliente: { nombre: 'X', locales: ['X'] }, mes: '2026-10', porLocal: { X: l }, cierres: [], hoy: HOY })
-  assert.equal(r.puedeCerrar, false)
-  assert.equal(r.motivos.length, 1); assert.match(r.motivos[0], /no terminó/)
+  assert.equal(r.puedeCerrar, true); assert.equal(r.enCurso, true); assert.deepEqual(r.motivos, [])
+  const futuro = armarReporte({ cliente: { nombre: 'X', locales: ['X'] }, mes: '2026-11', porLocal: { X: l }, cierres: [], hoy: HOY })
+  assert.equal(futuro.puedeCerrar, false); assert.equal(futuro.enCurso, false)
+  assert.equal(futuro.motivos.length, 1); assert.match(futuro.motivos[0], /no terminó/)
   assert.equal(r.consolidado, null)
   // Todas las hojas por local salen siempre, con o sin datos (pedido del usuario, 27/11).
   assert.deepEqual(r.paginas.map((p) => p.tipo),
@@ -166,7 +168,7 @@ test('consolidado de Grupo Perros sep-26', () => {
     ['mes', 'EVELIA'], ['canales', 'EVELIA'], ['comparativo', 'EVELIA'], ['historico', 'EVELIA'], ['delivery', 'EVELIA'], ['deliveryHist', 'EVELIA'], ['medios', 'EVELIA'], ['turnos', 'EVELIA'], ['modalidades', 'EVELIA'],
     ['acumulado', undefined], ['contraportada', undefined]])
   assert.equal(new Set(r.paginas.map((p) => p.id)).size, r.paginas.length)
-  assert.equal(r.puedeCerrar, true); assert.deepEqual(r.motivos, [])
+  assert.equal(r.puedeCerrar, true); assert.equal(r.enCurso, false); assert.deepEqual(r.motivos, [])
   assert.equal(r.consolidado.historico.find((h) => h.mes === '2026-09').total, 792270211)
   // Agosto falta en Café y Evelia: el total no se inventa
   assert.equal(r.consolidado.historico.find((h) => h.mes === '2026-08').total, null)

@@ -533,7 +533,8 @@ function sumaEstricta(vals) {
 }
 
 // Arma el reporte del cliente: locales, consolidado (si hay más de uno),
-// páginas y si se puede cerrar el mes. `hoy` decide si el mes terminó.
+// páginas y si se puede cerrar el mes. `hoy` decide si el mes terminó: el mes en curso se
+// puede cerrar (enCurso: la pantalla pide confirmar), uno futuro no.
 // También acepta `cierres` (parte de la interfaz), pero no lo usa: los cierres
 // ya entran en cada LocalMes por armarLocal.
 export function armarReporte({ cliente, mes, porLocal, hoy = new Date(), ipc = {}, observaciones = {}, hojas = [] }) {
@@ -564,7 +565,8 @@ export function armarReporte({ cliente, mes, porLocal, hoy = new Date(), ipc = {
   const paginas = paginasRv({ locales, consolidado, mes, config: hojas })
 
   const motivos = []
-  if (!(mes < mesDeFecha(hoy))) motivos.push(`El mes ${mes} todavía no terminó`)
+  const enCurso = mes === mesDeFecha(hoy)
+  if (mes > mesDeFecha(hoy)) motivos.push(`El mes ${mes} todavía no terminó`)
   for (const l of locales) {
     const c = l.canales.find((x) => x.nombre === LOCAL)
     if (c && c.valor != null && c.valor < 0) motivos.push(`${l.local}: Local queda negativo`)
@@ -572,7 +574,7 @@ export function armarReporte({ cliente, mes, porLocal, hoy = new Date(), ipc = {
 
   return {
     cliente, mes, locales, consolidado, paginas, hojas: hojasRv({ locales, mes, config: hojas }),
-    ipc, observaciones, puedeCerrar: motivos.length === 0, motivos,
+    ipc, observaciones, puedeCerrar: motivos.length === 0, motivos, enCurso,
   }
 }
 

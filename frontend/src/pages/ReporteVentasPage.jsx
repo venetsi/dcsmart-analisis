@@ -32,6 +32,7 @@ function moverMes(mes, delta) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 const mesActual = () => moverMes(mesAnterior(), 1)
+const mesDeIso = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 const fecha = (iso) => (iso ? new Date(iso).toLocaleDateString('es-AR') : '')
 
 // Una hoja que hoy no genera páginas (apagada o sin datos): se puede elegir igual en la lista.
@@ -100,7 +101,8 @@ export default function ReporteVentasPage() {
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [config, setConfig] = useState(false)
-  const [confirmar, setConfirmar] = useState(null) // 'restaurar' | 'sinVenta' | 'previo'
+  const [confirmar, setConfirmar] = useState(null) // 'restaurar' | 'anticipado' | 'sinVenta' | 'previo'
+  const [oks, setOks] = useState({}) // lo ya confirmado del cierre en curso
   const [motivos, setMotivos] = useState([])
   const [imprimir, setImprimir] = useState(null) // { borrador }
   const pedido = useRef(0)
@@ -152,6 +154,7 @@ export default function ReporteVentasPage() {
 
   const cierre = data?.cierres.find((c) => c.mes === mes) || null
   const cerrado = !!cierre
+  const cerradoAntes = !!cierre?.cerrado_at && mesDeIso(cierre.cerrado_at) <= mes
   const previoCerrado = !!data?.cierres.some((c) => c.mes === moverMes(mes, -1))
   const puedeEditar = interno && !cerrado
   // Locales sin venta en el mes (alerta de armarLocal): cerrar así pide confirmación.
@@ -240,17 +243,19 @@ export default function ReporteVentasPage() {
   const descargarBorrador = () => setImprimir({ borrador: true })
   const descargarFinal = () => setImprimir({ borrador: false })
 
-  // Pregunta en orden: locales sin venta, mes anterior abierto. Cada "sí" pasa al siguiente.
-  const cerrarMes = async ({ sinVentaOk = false, previoOk = false } = {}) => {
+  // Pregunta en orden: mes sin terminar, locales sin venta, mes anterior abierto. Cada "sí" pasa al siguiente.
+  const cerrarMes = async (ok = {}) => {
     setConfirmar(null)
+    setOks(ok)
     setError('')
     if (!reporte.puedeCerrar) { setMotivos(reporte.motivos); return }
     setMotivos([])
-    if (localesSinVenta.length && !sinVentaOk) { setConfirmar('sinVenta'); return }
-    if (!previoCerrado && !previoOk) { setConfirmar(sinVentaOk ? 'previo+sinVenta' : 'previo'); return }
+    if (reporte.enCurso && !ok.anticipado) { setConfirmar('anticipado'); return }
+    if (localesSinVenta.length && !ok.sinVenta) { setConfirmar('sinVenta'); return }
+    if (!previoCerrado && !ok.previo) { setConfirmar('previo'); return }
     setOcupado(true)
     try {
-      await api.rvCerrar(clienteId, mes, snapshotDe(reporte))
+      await api.rvCerrar(clienteId, mes, snapshotDe(reporte), !!ok.anticipado)
       // Si no se pudo releer, no se imprime: el PDF saldría con los datos de antes del cierre.
       if (await recargar()) setImprimir({ borrador: false })
       else setError((e) => e || 'El mes quedó cerrado, pero no se pudo volver a cargar. Recargá la página para descargar el final.')
@@ -333,18 +338,25 @@ export default function ReporteVentasPage() {
               <button type="button" className="btn-sec" onClick={() => setConfirmar(null)}>No</button>
             </div>
           )}
+          {confirmar === 'anticipado' && (
+            <div className="rve-aviso rve-confirmar" role="alert">
+              <strong>{mesEnPalabras(mes)} todavía no terminó.</strong> Si lo cerrás ahora, la venta queda fija con lo cargado hasta hoy: lo que se venda después no entra en este reporte ni en el Informe mensual, salvo que reabras el mes y lo vuelvas a cerrar. ¿Cerrar igual?
+              <button type="button" className="btn-pri" onClick={() => cerrarMes({ ...oks, anticipado: true })}>Sí, cerrar antes de fin de mes</button>
+              <button type="button" className="btn-sec" onClick={() => setConfirmar(null)}>Cancelar</button>
+            </div>
+          )}
           {confirmar === 'sinVenta' && (
             <div className="rve-aviso rve-confirmar" role="alert">
               {localesSinVenta.length === 1 ? 'Este local no tiene' : 'Estos locales no tienen'} venta en {mesEnPalabras(mes)}: <strong>{localesSinVenta.join(', ')}</strong>.
               {' '}En el reporte final {localesSinVenta.length === 1 ? 'su venta sale' : 'sus ventas salen'} como "—". ¿Cerrar igual?
-              <button type="button" className="btn-pri" onClick={() => cerrarMes({ sinVentaOk: true })}>Sí, cerrar sin esa venta</button>
+              <button type="button" className="btn-pri" onClick={() => cerrarMes({ ...oks, sinVenta: true })}>Sí, cerrar sin esa venta</button>
               <button type="button" className="btn-sec" onClick={() => setConfirmar(null)}>Cancelar</button>
             </div>
           )}
-          {(confirmar === 'previo' || confirmar === 'previo+sinVenta') && (
+          {confirmar === 'previo' && (
             <div className="rve-aviso rve-confirmar">
               El mes anterior no está cerrado. ¿Cerrar {mesEnPalabras(mes)} igual?
-              <button type="button" className="btn-pri" onClick={() => cerrarMes({ sinVentaOk: confirmar === 'previo+sinVenta', previoOk: true })}>Sí, cerrar</button>
+              <button type="button" className="btn-pri" onClick={() => cerrarMes({ ...oks, previo: true })}>Sí, cerrar</button>
               <button type="button" className="btn-sec" onClick={() => setConfirmar(null)}>Cancelar</button>
             </div>
           )}
@@ -358,6 +370,7 @@ export default function ReporteVentasPage() {
             <div className="rve-cerrado">
               Mes cerrado por {cierre.cerrado_por || '—'}{cierre.cerrado_at ? ` el ${fecha(cierre.cerrado_at)}` : ''}.
               {interno ? ' La venta y los canales del cierre no se editan; cubiertos, órdenes, tickets, observaciones y lo que falta, sí.' : ' No se puede editar.'}
+              {cerradoAntes && <strong> Se cerró antes de fin de mes: la venta posterior al cierre no está incluida.</strong>}
             </div>
           )}
 

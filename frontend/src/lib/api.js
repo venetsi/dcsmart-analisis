@@ -100,7 +100,7 @@ export const api = {
   rvPutObs: (id, body) => request(`/reporte-ventas/${id}/observacion`, { method: 'PUT', body }),
   rvPutIpc: (body) => request('/reporte-ventas/ipc', { method: 'PUT', body }),
   rvRestaurar: (id, mes) => request(`/reporte-ventas/${id}/restaurar`, { method: 'POST', body: { mes } }),
-  rvCerrar: (id, mes, snapshot) => request(`/reporte-ventas/${id}/cerrar`, { method: 'POST', body: { mes, snapshot } }),
+  rvCerrar: (id, mes, snapshot, anticipado = false) => request(`/reporte-ventas/${id}/cerrar`, { method: 'POST', body: { mes, snapshot, anticipado } }),
   rvReabrir: (id, mes) => request(`/reporte-ventas/${id}/reabrir`, { method: 'POST', body: { mes } }),
   rvCrearCliente: (body) => request('/reporte-ventas/clientes', { method: 'POST', body }),
   rvGuardarCliente: (id, body) => request(`/reporte-ventas/clientes/${id}`, { method: 'PUT', body }),
