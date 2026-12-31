@@ -63,34 +63,42 @@
 .rv-sint-txt { margin-top: 14px; font-size: 21px; line-height: 1.4; color: var(--rv-tx-2); max-width: 330px; }
 
 /* participación (canales y locales) */
-.rv-part { display: grid; grid-template-columns: 1fr 783px; gap: 60px; align-items: center; min-height: 420px; }
+/* La hoja reparte el alto entre título, lista, observación y pie: la lista usa lo que queda. */
+.rv-con-lista { display: flex; flex-direction: column; padding-bottom: 50px; }
+.rv-con-lista > * { flex: none; }
+.rv-con-lista > .rv-cuerpo { flex: 1 1 0; min-height: 0; }
+.rv-con-lista > .rv-obs { position: relative; left: 0; right: 0; bottom: 0; margin: 14px 97px 0; }
+.rv-con-lista > .rv-pie { position: relative; left: 0; right: 0; bottom: 0; margin: 14px 97px 0; }
+.rv-part { display: grid; grid-template-columns: minmax(0, 1fr) 783px; grid-template-rows: minmax(0, 1fr); gap: 60px; }
+.rv-part-izq { align-self: center; }
+.rv-part-caja { container-type: size; display: flex; flex-direction: column; justify-content: center; }
 .rv-part-big { font-size: 128px; font-weight: 800; line-height: 1; letter-spacing: -.02em; color: var(--rv-oro); }
 /* Hoja de un local sin datos (todas las hojas por local salen siempre, 27/11). */
 .rv-sin-datos { display: flex; align-items: center; justify-content: center; min-height: 360px; padding: 40px; border: 1px dashed var(--rv-borde); border-radius: 10px; font-size: 28px; line-height: 1.4; color: var(--rv-tx-2); text-align: center; }
 .rv-part-txt { margin-top: 18px; font-size: 25px; line-height: 1.4; color: var(--rv-tx-2); max-width: 400px; }
-.rv-part-lista { background: var(--rv-card); border: 1px solid var(--rv-borde); border-radius: 10px; padding: 14px 30px 30px; }
-.rv-part-fila { display: flex; flex-direction: column; justify-content: center; gap: 10px; border-bottom: 1px solid #23303e; padding: 18px 0; }
-.rv-part-nom { display: flex; justify-content: space-between; font-size: 28px; font-weight: 700; }
-.rv-part-pista { height: 14px; border-radius: 7px; background: var(--rv-pista); overflow: hidden; }
+/* --u: un px de diseño de la lista; vale menos si el alto disponible no alcanza. Las medidas vienen de Paginas.jsx. */
+.rv-part-lista {
+  --u: min(1px, calc(100cqh / var(--alto)));
+  flex: none; background: var(--rv-card); border: 1px solid var(--rv-borde); border-radius: 10px;
+  padding: calc(var(--arriba) * var(--u)) 30px calc(var(--abajo) * var(--u));
+}
+.rv-part-fila {
+  display: flex; flex-direction: column; justify-content: center; gap: calc(var(--sep) * var(--u)); border-bottom: 1px solid #23303e;
+  padding: calc(var(--aire) * var(--u)) 0; min-height: calc(var(--minimo) * var(--u));
+}
+.rv-part-nom, .rv-part-total { display: flex; justify-content: space-between; gap: 14px; font-size: calc(var(--nom) * var(--u) / 1.3); line-height: 1.3; white-space: nowrap; }
+.rv-part-nom { font-weight: 700; }
+.rv-part-nom > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.rv-part-pista { height: calc(var(--pista) * var(--u)); border-radius: 7px; background: var(--rv-pista); overflow: hidden; }
 .rv-part-barra { height: 100%; border-radius: 7px; background: var(--rv-teal); }
 .rv-part-barra-1 { background: var(--rv-oro); }
-.rv-part-pct { display: flex; justify-content: space-between; gap: 20px; font-size: 19px; color: var(--rv-tx-2); }
+.rv-part-pct { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 20px; font-size: calc(var(--pct) * var(--u) / 1.32); line-height: 1.32; color: var(--rv-tx-2); white-space: nowrap; }
 .rv-part-mini { margin-top: 30px; }
 .rv-part-mini .rv-card-k { font-size: 14px; margin-bottom: 8px; }
-.rv-part-total { display: flex; justify-content: space-between; padding-top: 22px; border-top: 2px solid #535c66; margin-top: -1px; font-size: 28px; font-weight: 800; }
-.rv-part-muchas { padding-top: 6px; padding-bottom: 20px; }
-.rv-part-muchas .rv-part-fila { padding: 10px 0; gap: 6px; }
-.rv-part-muchas .rv-part-nom, .rv-part-muchas .rv-part-total { font-size: 22px; }
-.rv-part-muchas .rv-part-pista { height: 10px; }
-.rv-part-muchas .rv-part-pct { font-size: 16px; }
-.rv-part-muchas .rv-part-total { padding-top: 14px; }
-.rv-part-muchisimas .rv-part-fila { padding: 6px 0; gap: 4px; }
-.rv-part-muchisimas .rv-part-nom, .rv-part-muchisimas .rv-part-total { font-size: 19px; }
-.rv-part-muchisimas .rv-part-pista { height: 8px; }
-.rv-part-muchisimas .rv-part-pct { font-size: 14px; }
-/* Dos columnas (más de 8 filas): se llenan de arriba hacia abajo; el total ocupa todo el ancho. */
-.rv-part-dos { display: grid; grid-auto-flow: column; grid-template-columns: 1fr 1fr; column-gap: 36px; }
-.rv-part-dos .rv-part-total { grid-column: 1 / -1; grid-row: -1; }
+.rv-part-total { padding-top: calc(var(--tot) * var(--u)); border-top: 2px solid #535c66; margin-top: -1px; font-weight: 800; }
+/* Dos columnas (muchas filas): se llenan de arriba hacia abajo; el total ocupa todo el ancho. */
+.rv-part-dos { display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+.rv-part-dos .rv-part-total { grid-column: 1 / -1; grid-row: -2 / -1; }
 
 /* tablas */
 .rv-hoja table.rv-tabla { width: 100%; border-collapse: collapse; font-size: 20px; margin: 0; border: 1px solid #363e48; }
@@ -215,7 +223,6 @@
 .rv-con-obs .rv-sint-tarjetas { bottom: 196px; }
 .rv-con-obs .rv-acum-filas { bottom: 182px; }
 .rv-con-obs .rv-acum-big { font-size: 104px; padding-top: 8px; }
-.rv-con-obs .rv-part { min-height: 0; }
 .rv-hoja .rv-tabla-apretada td { padding-top: 2px; padding-bottom: 2px; }
 .rv-hoja table.rv-tabla-apretada { font-size: 17px; }
 .rv-con-obs .rv-portada-pie { bottom: 40px; }

@@ -289,40 +289,61 @@ function MiniColumnas({ serie, ancho = 420, alto = 120 }) {
   )
 }
 
+// Medidas de la lista de participación, en px de la hoja, según cuántas filas lleva.
+//   nom / pct: alto de línea del nombre y del %; aire: arriba y abajo de cada fila; sep: entre sus partes.
+const MEDIDAS_LISTA = {
+  amplia: { nom: 36, pct: 25, pista: 14, sep: 10, aire: 18, arriba: 14, abajo: 30, tot: 22 },
+  media: { nom: 29, pct: 21, pista: 10, sep: 6, aire: 10, arriba: 6, abajo: 20, tot: 14 },
+  chica: { nom: 25, pct: 18, pista: 8, sep: 4, aire: 6, arriba: 6, abajo: 20, tot: 14 },
+  doble: { nom: 23, pct: 18, pista: 8, sep: 4, aire: 7, arriba: 6, abajo: 20, tot: 14 },
+}
+
 // Participación: cifra grande a la izquierda y lista con barras a la derecha.
 //   filas: [{ nombre, valor, inc, pie?, extra? }] en el orden en que se muestran (la primera en dorado).
 //   grande: la cifra de la izquierda (si no, el % de la primera fila); abajo: algo debajo de la frase.
+// La lista tiene un alto de diseño; si en la hoja hay menos lugar (título de dos renglones,
+// observación), se achica pareja hasta entrar (--u en reporte-ventas.css): nunca tapa el pie.
 function Participacion({ filas, total, frase, grande, abajo, totalNombre = 'Total', compacto = false }) {
   const max = Math.max(0, ...filas.map((f) => f.valor).filter(esNum))
   const prim = filas[0]
-  const alto = filas.length > 3 ? 0 : Math.min(compacto ? 110 : 152, (compacto ? 230 : 300) / Math.max(filas.length, 1))
-  // Más de 8 filas (por ejemplo, los medios de pago): dos columnas, para que entren en la hoja.
-  const dos = filas.length > 8
-  const densidad = (filas.length > 6 ? ' rv-part-muchas rv-part-muchisimas' : filas.length > 3 || compacto ? ' rv-part-muchas' : '')
-    + (dos ? ' rv-part-dos' : '')
+  const n = filas.length
+  // Muchas filas (por ejemplo, los medios de pago): dos columnas, para que se lean.
+  const dos = n > (compacto ? 4 : 6)
+  const med = MEDIDAS_LISTA[dos ? 'doble' : n > 4 ? 'chica' : n > 3 || compacto ? 'media' : 'amplia']
+  const cifra = grande ?? (esNum(prim?.inc) ? `${fmtAR(prim.inc, 1)}%` : '—')
+  const minimo = n > 3 ? 0 : Math.min(compacto ? 110 : 152, (compacto ? 230 : 300) / Math.max(n, 1))
+  const renglones = dos ? Math.ceil(n / 2) : n
+  const pctAlto = med.pct * (dos && filas.some((f) => f.extra) ? 2 : 1)
+  const altoFila = Math.max(minimo, 2 * med.aire + med.nom + med.pista + pctAlto + 2 * med.sep + 1)
+  const alto = Math.ceil(renglones * altoFila + med.arriba + med.abajo + med.tot + med.nom + 4)
+  const medidas = Object.fromEntries(Object.entries({ ...med, minimo, alto }).map(([k, v]) => [`--${k}`, v]))
   return (
-    <div className={`rv-part${compacto ? ' rv-part-compacto' : ''}`}>
+    <div className="rv-part" style={{ height: `min(100%, ${Math.max(compacto ? 290 : 420, alto)}px)` }}>
       <div className="rv-part-izq">
-        <div className="rv-part-big">{grande ?? (esNum(prim?.inc) ? `${fmtAR(prim.inc, 1)}%` : '—')}</div>
+        {/* Más de cinco caracteres (25,31%): se achica para no pisar la lista. */}
+        <div className="rv-part-big" style={cifra.length > 5 ? { fontSize: Math.floor(640 / cifra.length) } : undefined}>{cifra}</div>
         <div className="rv-part-txt">{frase}</div>
         {abajo}
       </div>
-      <div className={`rv-part-lista${densidad}`} style={dos ? { gridTemplateRows: `repeat(${Math.ceil(filas.length / 2)}, auto) auto` } : undefined}>
-        {filas.map((f, i) => (
-          <div key={f.nombre} className="rv-part-fila" style={{ minHeight: alto }}>
-            <div className="rv-part-nom"><span>{f.nombre}</span><span><Num v={f.valor} pesos /></span></div>
-            <div className="rv-part-pista">
-              {esNum(f.valor) && f.valor > 0 && max > 0 && (
-                <div className={i === 0 ? 'rv-part-barra rv-part-barra-1' : 'rv-part-barra'} style={{ width: `${Math.max(0.6, (100 * f.valor) / max)}%` }} />
-              )}
+      <div className="rv-part-caja">
+        <div className={`rv-part-lista${dos ? ' rv-part-dos' : ''}`}
+          style={{ ...medidas, ...(dos ? { gridTemplateRows: `repeat(${renglones}, auto) auto` } : {}) }}>
+          {filas.map((f, i) => (
+            <div key={f.nombre} className="rv-part-fila">
+              <div className="rv-part-nom"><span>{f.nombre}</span><span><Num v={f.valor} pesos /></span></div>
+              <div className="rv-part-pista">
+                {esNum(f.valor) && f.valor > 0 && max > 0 && (
+                  <div className={i === 0 ? 'rv-part-barra rv-part-barra-1' : 'rv-part-barra'} style={{ width: `${Math.max(0.6, (100 * f.valor) / max)}%` }} />
+                )}
+              </div>
+              <div className="rv-part-pct">
+                <span>{f.pie ?? (esNum(f.inc) ? `${fmtAR(f.inc, 2)}% del total` : '—')}</span>
+                {f.extra && <span>{f.extra}</span>}
+              </div>
             </div>
-            <div className="rv-part-pct">
-              <span>{f.pie ?? (esNum(f.inc) ? `${fmtAR(f.inc, 2)}% del total` : '—')}</span>
-              {f.extra && <span>{f.extra}</span>}
-            </div>
-          </div>
-        ))}
-        <div className="rv-part-total"><span>{totalNombre}</span><span><Num v={total} pesos /></span></div>
+          ))}
+          <div className="rv-part-total"><span>{totalNombre}</span><span><Num v={total} pesos /></span></div>
+        </div>
       </div>
     </div>
   )
@@ -483,7 +504,7 @@ function Canales({ reporte, local: l, ...m }) {
   const filas = canalesOrdenados(l)
   const top = filas[0]
   return (
-    <Marco m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, 'Ventas por canal')} titulo={titularCanales(filas)}>
+    <Marco clase="rv-con-lista" m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, 'Ventas por canal')} titulo={titularCanales(filas)}>
       <div className="rv-cuerpo">
         <Participacion filas={filas} total={l.venta.valor} compacto={!!m.obs}
           frase={filas.length === 1
@@ -499,7 +520,7 @@ function Consolidado({ reporte, ...m }) {
   const filas = [...c.filas].sort((a, b) => (b.valor ?? -Infinity) - (a.valor ?? -Infinity))
     .map((f) => ({ nombre: nom(reporte, f.local), valor: f.valor, inc: f.inc }))
   return (
-    <Marco m={{ reporte, ...m }} ceja={`Venta por local · ${mesEnPalabras(reporte.mes)}`} titulo={titularConsolidado(filas)}>
+    <Marco clase="rv-con-lista" m={{ reporte, ...m }} ceja={`Venta por local · ${mesEnPalabras(reporte.mes)}`} titulo={titularConsolidado(filas)}>
       <div className="rv-cuerpo">
         <Participacion filas={filas} total={c.total} compacto={!!m.obs}
           frase={<>de los {esNum(c.total) ? texto(c.total, { pesos: true }) : '—'} del grupo los vendió {filas[0]?.nombre}.</>} />
@@ -668,7 +689,7 @@ function Delivery({ reporte, local: l, ...m }) {
   })
   const meses = l.delivery.filter((x) => esNum(x.total))
   return (
-    <Marco m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, `Delivery · ${mesEnPalabras(reporte.mes)}`)}
+    <Marco clase="rv-con-lista" m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, `Delivery · ${mesEnPalabras(reporte.mes)}`)}
       titulo={esNum(total) ? `Las apps de delivery sumaron ${enMillones(total)}` : 'Venta por aplicación'}>
       <div className="rv-cuerpo">
         <Participacion filas={filas} total={total} totalNombre="Total delivery" compacto={!!m.obs}
@@ -790,7 +811,7 @@ function Medios({ reporte, local: l, ...m }) {
   const { filas = [], total = null } = oculta ? mediosSinDiferencia(l.medios) : l.medios || {}
   const top = filas.find((f) => !f.resto)
   return (
-    <Marco m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, `Medios de pago · ${mesEnPalabras(reporte.mes)}`)}
+    <Marco clase="rv-con-lista" m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, `Medios de pago · ${mesEnPalabras(reporte.mes)}`)}
       titulo={top ? `${top.nombre} fue el medio de pago más usado` : 'Venta por medio de pago'}
       notaPie="Efectivo: el de las cajas · Los demás medios: los cobros cargados en cada caja">
       <div className="rv-cuerpo">
@@ -812,7 +833,7 @@ function Turnos({ reporte, local: l, ...m }) {
     pie: `${esNum(f.inc) ? `${fmtAR(f.inc, 2)}% del total` : '—'} · ${fmtAR(f.cajas)} ${f.cajas === 1 ? 'caja' : 'cajas'}`,
   }))
   return (
-    <Marco m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, `Turnos · ${mesEnPalabras(reporte.mes)}`)}
+    <Marco clase="rv-con-lista" m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, `Turnos · ${mesEnPalabras(reporte.mes)}`)}
       titulo={top ? `El turno ${top.turno} fue el que más vendió` : 'Venta por turno'}>
       <div className="rv-cuerpo">
         {!lista.length ? <SinDatos>No hay cajas cargadas en {nombreMes(reporte.mes).toLowerCase()}.</SinDatos> : <Participacion filas={lista} total={total} compacto={!!m.obs} grande={esNum(top?.inc) ? `${fmtAR(top.inc, 1)}%` : '—'}
@@ -831,7 +852,7 @@ function Modalidades({ reporte, local: l, ...m }) {
     pie: `${esNum(f.inc) ? `${fmtAR(f.inc, 2)}% del total` : '—'} · ${fmtAR(f.cajas)} ${f.cajas === 1 ? 'caja' : 'cajas'}`,
   }))
   return (
-    <Marco m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, `Modalidades · ${mesEnPalabras(reporte.mes)}`)}
+    <Marco clase="rv-con-lista" m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, `Modalidades · ${mesEnPalabras(reporte.mes)}`)}
       titulo={top ? `${top.nombre} fue la modalidad que más vendió` : 'Venta por modalidad'}
       notaPie="Sale del informativo de cada caja (lo que informa el sistema de ventas del local)">
       <div className="rv-cuerpo">
