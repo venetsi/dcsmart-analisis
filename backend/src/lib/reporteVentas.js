@@ -137,6 +137,7 @@ export const HOJAS_RV = ['portada', 'sintesis', 'consolidado', 'consolidadoHist'
   'historico', 'delivery', 'deliveryHist', 'medios', 'turnos', 'modalidades', 'acumulado', 'contraportada']
 
 // Config de hojas: [{ clave, visible, orden }] solo con claves conocidas y sin repetir (null si no sirve).
+// sinDiferencia (solo en 'medios'): no mostrar la fila de lo que los medios no suman contra la venta.
 export function hojasRvOk (v) {
   if (!Array.isArray(v) || v.length > HOJAS_RV.length) return null
   const vistas = new Set()
@@ -144,7 +145,10 @@ export function hojasRvOk (v) {
   for (const h of v) {
     if (!h || !HOJAS_RV.includes(h.clave) || vistas.has(h.clave)) return null
     vistas.add(h.clave)
-    out.push({ clave: h.clave, visible: h.visible !== false, orden: Number.isInteger(h.orden) ? h.orden : out.length })
+    out.push({
+      clave: h.clave, visible: h.visible !== false, orden: Number.isInteger(h.orden) ? h.orden : out.length,
+      ...(h.clave === 'medios' && h.sinDiferencia === true ? { sinDiferencia: true } : {}),
+    })
   }
   return out
 }

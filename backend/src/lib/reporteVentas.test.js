@@ -134,6 +134,10 @@ test('datoRestaurable: "Restaurar originales" del RV solo toca los datos del RV,
 test('hojasRvOk: solo hojas conocidas del Reporte de Ventas, sin repetir', () => {
   assert.deepEqual(hojasRvOk([{ clave: 'turnos', visible: false, orden: 2 }, { clave: 'medios' }]),
     [{ clave: 'turnos', visible: false, orden: 2 }, { clave: 'medios', visible: true, orden: 1 }])
+  // Ocultar la diferencia con la venta: solo en medios de pago, y solo si es true.
+  assert.deepEqual(hojasRvOk([{ clave: 'medios', sinDiferencia: true }, { clave: 'turnos', sinDiferencia: true }]),
+    [{ clave: 'medios', visible: true, orden: 0, sinDiferencia: true }, { clave: 'turnos', visible: true, orden: 1 }])
+  assert.deepEqual(hojasRvOk([{ clave: 'medios', sinDiferencia: 'x' }]), [{ clave: 'medios', visible: true, orden: 0 }])
   assert.equal(hojasRvOk([{ clave: 'cmv' }]), null)
   assert.equal(hojasRvOk([{ clave: 'mes' }, { clave: 'mes' }]), null)
   assert.equal(hojasRvOk('x'), null)

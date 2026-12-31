@@ -404,7 +404,7 @@ export default function ReporteVentasPage() {
               <aside className="rve-panel">
                 <PanelDatos reporte={reporte} pagina={pagina} data={data} interno={interno} cerradoMes={cerrado}
                   ocupado={ocupado} onGuardar={guardar} onError={setError} nombreLocal={nombreLocal}
-                  onGuardarObs={guardarObs} onGuardarIpc={guardarIpc} />
+                  onGuardarObs={guardarObs} onGuardarIpc={guardarIpc} onGuardarHojas={guardarHojas} />
               </aside>
             </div>
           )}

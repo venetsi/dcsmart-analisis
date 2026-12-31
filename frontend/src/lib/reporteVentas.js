@@ -245,6 +245,15 @@ export function mediosDePago({ detalles = [], efectivo = null, venta = null }) {
   return { filas: filas.map((f) => ({ ...f, inc: pct(f.valor, total) })), total }
 }
 
+// Los medios sin la fila de lo que no suman contra la venta: el total y los % pasan a ser
+// sobre lo cobrado, para que las filas sigan sumando el total.
+export function mediosSinDiferencia({ filas = [], total = null } = {}) {
+  if (!filas.some((f) => f.resto)) return { filas, total }
+  const quedan = filas.filter((f) => !f.resto)
+  const cobrado = r2(quedan.reduce((t, f) => t + f.valor, 0))
+  return { filas: quedan.map((f) => ({ ...f, inc: pct(f.valor, cobrado) })), total: cobrado }
+}
+
 // Venta por turno de caja (Mañana, Noche, Evento…). Las grafías del mismo turno van
 // juntas ('NOCHE' = 'Noche'); las cajas sin turno cargado, en "Sin turno", al final.
 //   lista: [{ turno, venta, cajas }] → { filas: [{ turno, venta, cajas, inc }], total }
@@ -625,6 +634,7 @@ export function hojasRv({ locales = [], mes, config = [] }) {
         visible: typeof g.visible === 'boolean' ? g.visible : true,
         orden: Number.isInteger(g.orden) ? g.orden : i,
         aplica: !motivo, motivo, i,
+        ...(h.clave === 'medios' && g.sinDiferencia === true ? { sinDiferencia: true } : {}),
       }
     })
     .sort((a, b) => a.orden - b.orden || a.i - b.i)

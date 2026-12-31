@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { datoLibre, fmtAR, parseNumeroAR } from '../../lib/reporteVentas.js'
 import { mesEnPalabras } from './Paginas.jsx'
+import { configDeHojas } from '../informeMensual/ListaHojas.jsx'
 
 const esNum = (v) => v != null && Number.isFinite(v)
 const MSG_NUMERO = 'No se entiende ese número. Escribilo así: 1.250.000 (con coma para los decimales).'
@@ -229,7 +230,7 @@ function PanelIpc({ reporte, interno, ocupado, onGuardarIpc, onError }) {
 // y lo que falta; en uno cerrado solo completa lo que la foto no trae (FALTA) y
 // corrige o quita lo que se completó después (A MANO). Cubiertos, órdenes y tickets
 // se corrigen siempre, aunque el mes esté cerrado. El servidor lo valida igual.
-function DatosHoja({ reporte, pagina, data, interno, cerradoMes, ocupado, onGuardar, onError, nombreLocal }) {
+function DatosHoja({ reporte, pagina, data, interno, cerradoMes, ocupado, onGuardar, onError, nombreLocal, onGuardarHojas }) {
   const [nuevoNombre, setNuevoNombre] = useState('')
   const [nuevoImporte, setNuevoImporte] = useState(null)
   const [claveImporte, setClaveImporte] = useState(0)
@@ -246,7 +247,7 @@ function DatosHoja({ reporte, pagina, data, interno, cerradoMes, ocupado, onGuar
     return <PanelVacio texto={`${pagina.titulo}: esta hoja no sale en el PDF este mes. En la lista de la izquierda dice por qué.`} />
   }
   if (pagina?.tipo === 'medios') {
-    return <PanelVacio texto="Sale de las cajas del mes en gestión: el efectivo de cada caja y sus cobros por medio de pago. Si los medios no suman la venta, la diferencia va en su propia fila. No se corrige acá: se corrige la caja en gestión." />
+    return <PanelMedios reporte={reporte} l={l} interno={interno} ocupado={ocupado} onGuardarHojas={onGuardarHojas} />
   }
   if (pagina?.tipo === 'deliveryHist') {
     return <PanelVacio texto="Esta hoja muestra la venta de cada app mes a mes. Para corregir un número, usá la hoja canales (venta de la app) o delivery (tickets) del mes." />
@@ -373,6 +374,27 @@ function DatosHoja({ reporte, pagina, data, interno, cerradoMes, ocupado, onGuar
       <table className="rve-tabla">{encabezado}<tbody>{cuerpo}</tbody></table>
       {agregar}
     </div>
+  )
+}
+
+// Medios de pago: de dónde sale y el interruptor para mostrar o no la diferencia con la venta.
+function PanelMedios({ reporte, l, interno, ocupado, onGuardarHojas }) {
+  const muestra = !reporte.hojas.find((h) => h.clave === 'medios')?.sinDiferencia
+  const dif = l?.medios?.filas.find((f) => f.resto)
+  const cambiar = () => onGuardarHojas(configDeHojas(reporte.hojas.map((h) => (h.clave === 'medios' ? { ...h, sinDiferencia: muestra } : h))))
+  return (
+    <>
+      <PanelVacio texto="Sale de las cajas del mes en gestión: el efectivo de cada caja y sus cobros por medio de pago. No se corrige acá: se corrige la caja en gestión." />
+      <div className="rve-panel-int rve-opcion">
+        <button type="button" role="switch" aria-checked={muestra} aria-labelledby="rve-op-dif" className={`ime-switch${muestra ? ' si' : ''}`}
+          disabled={!interno || ocupado} onClick={cambiar} title={interno ? undefined : 'Solo el equipo DC puede cambiarlo'} />
+        <div>
+          <span id="rve-op-dif">Mostrar la diferencia con la venta</span>
+          <small>{dif ? `Este mes: ${dif.valor < 0 ? '−' : ''}$ ${fmtAR(Math.abs(dif.valor))}. ` : 'Este mes los medios suman la venta. '}
+            {muestra ? 'Si la ocultás, el total de la hoja pasa a ser lo cobrado.' : 'Oculta: el total de la hoja es lo cobrado.'} Vale para todos los meses y locales del cliente.</small>
+        </div>
+      </div>
+    </>
   )
 }
 
