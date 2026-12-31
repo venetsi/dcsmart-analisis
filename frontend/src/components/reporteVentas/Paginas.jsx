@@ -465,7 +465,7 @@ function Mes({ reporte, local: l, ...m }) {
         {/* Sin cubiertos ni órdenes: el acumulado del año ocupa la segunda fila. */}
         {sec.length === 0 && Number(reporte.mes.slice(5, 7)) > 1 && (
           <div className="rv-fila rv-fila-sec rv-cols-2">
-            <Tarjeta k={`Acumulado ${anio}`} clase="rv-card-sec" sub={`Enero – ${nombreMes(reporte.mes).toLowerCase()}`}>
+            <Tarjeta k={`Acumulado ${anio}`} clase="rv-card-sec" sub={l.desde === reporte.mes ? nombreMes(reporte.mes) : `${nombreMes(l.desde)} – ${nombreMes(reporte.mes).toLowerCase()}`}>
               <Num v={l.acumulado.venta} pesos />
             </Tarjeta>
             <Tarjeta k={`Acumulado vs ${anio - 1}`} clase="rv-card-sec"
@@ -563,8 +563,8 @@ function Historico({ reporte, local: l, ...m }) {
   // Totales del año anterior (estrictos: si falta un mes, el total no lleva flecha).
   const cubAnt = suma(hist.map((h) => h.cubiertosAnt))
   const ordAnt = suma(hist.map((h) => h.ordenesAnt))
-  const totCub = suma(hist.map((h) => h.cubiertos.valor))
-  const totOrd = suma(hist.map((h) => h.ordenes.valor))
+  const totCub = a.cubiertos
+  const totOrd = a.ordenes
   const prom = (v, n) => (esNum(v) && esNum(n) && n !== 0 ? v / n : null)
   const cols = [
     { k: 'v', th: 'Venta', clase: 'rv-fuerte',
@@ -723,6 +723,9 @@ function Acumulado({ reporte, ...m }) {
   const a = reporte.consolidado?.acumulado ?? reporte.locales[0].acumulado
   const anio = Number(reporte.mes.slice(0, 4))
   const mesNom = nombreMes(reporte.mes).toLowerCase()
+  // Un local que empezó a mitad de año acumula desde su primer mes con ventas, y la hoja lo dice.
+  const desde = reporte.consolidado ? `${anio}-01` : reporte.locales[0].desde
+  const rango = desde === reporte.mes ? mesNom : `${nombreMes(desde).toLowerCase()} – ${mesNom}`
   const filasInf = reporte.consolidado
     ? reporte.consolidado.historico.map((h) => ({ mes: h.mes, venta: h.total, anterior: h.anterior }))
     : reporte.locales[0].historico.map((h) => ({ mes: h.mes, venta: h.venta.valor, anterior: h.anterior }))
@@ -739,10 +742,10 @@ function Acumulado({ reporte, ...m }) {
   const sinDato = 'Sin dato de INDEC'
   // Con varios locales, cuánto lleva cada uno en el año.
   const porLocal = reporte.consolidado
-    ? reporte.locales.map((l) => ({ nombre: nom(reporte, l.local), venta: l.acumulado.venta, varAnual: l.acumulado.varAnual }))
+    ? reporte.locales.map((l) => ({ nombre: nom(reporte, l.local) + (l.desde === `${anio}-01` ? '' : ` (desde ${nombreMes(l.desde).toLowerCase()})`), venta: l.acumulado.venta, varAnual: l.acumulado.varAnual }))
     : null
   return (
-    <Marco m={{ reporte, ...m }} clase="rv-acum" brillo ceja={`Acumulado enero – ${mesNom} ${anio}`}
+    <Marco m={{ reporte, ...m }} clase="rv-acum" brillo ceja={`Acumulado ${rango} ${anio}`}
       notaPie="Inflación: IPC nivel general nacional de INDEC">
       <div className="rv-acum-big"><Num v={a.venta} pesos /></div>
       <div className="rv-acum-sub">

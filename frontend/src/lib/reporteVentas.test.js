@@ -293,6 +293,25 @@ test('acumulado del año: sumas estrictas, promedios y variación contra el año
   assert.equal(r.consolidado.historico[1].varPesos, 0)
 })
 
+test('acumulado de un local que empezó a mitad de año: suma desde su primera venta (Café Rivas, 31/12)', () => {
+  const armar = (meses, local = 'P') => armarLocal({ local, mes: '2026-04', cierres: [], valores: [], auto: { canales: {}, meses } })
+  const nuevo = armar({ '2026-03': { venta: 100, cubiertos: 10, ordenes: 5 }, '2026-04': { venta: 200, cubiertos: 20, ordenes: 5 } })
+  assert.equal(nuevo.desde, '2026-03')
+  assert.deepEqual([nuevo.acumulado.venta, nuevo.acumulado.cubiertos, nuevo.acumulado.ordenes], [300, 30, 10])
+  assert.deepEqual([nuevo.acumulado.promCubierto, nuevo.acumulado.promOrden, nuevo.acumulado.anterior], [10, 30, null])
+  assert.equal(nuevo.historico.length, 4) // la tabla sigue mostrando enero a abril
+  // Un mes sin venta después de empezar sí falta: no se inventa el total.
+  assert.equal(armar({ '2026-02': { venta: 100 }, '2026-04': { venta: 200 } }).acumulado.venta, null)
+  // Con ventas del año anterior el local ya existía: los meses vacíos faltan.
+  const viejo = armar({ '2025-12': { venta: 50 }, '2026-03': { venta: 100 }, '2026-04': { venta: 200 } })
+  assert.deepEqual([viejo.desde, viejo.acumulado.venta], ['2026-01', null])
+  assert.equal(armar({}).acumulado.venta, null)
+  // El total del grupo es de enero al mes: con un local nuevo sigue faltando.
+  const q = armar({ '2026-01': { venta: 1 }, '2026-02': { venta: 1 }, '2026-03': { venta: 1 }, '2026-04': { venta: 1 } }, 'Q')
+  const r = armarReporte({ cliente: { nombre: 'G', locales: ['Q', 'P'] }, mes: '2026-04', porLocal: { Q: q, P: nuevo }, hoy: HOY })
+  assert.equal(r.consolidado.acumulado.venta, null)
+})
+
 test("canales: hoja propia con cualquier canal además de Local, apps incluidas (Togni's Café y Pizza, 27/11)", () => {
   const conApps = armarLocal({ local: 'X', mes: '2026-09', valores: [], cierres: [], auto: { meses: { '2026-09': { venta: 1000 } },
     canales: { '2026-09': canalesAuto({ detalles: [{ metodo: 'Rappi', monto: 100 }], cajasOrigen: [], reglas: [] }) } } })
