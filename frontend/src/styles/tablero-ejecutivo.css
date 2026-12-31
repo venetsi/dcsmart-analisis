@@ -1,0 +1,132 @@
+/* Tablero ejecutivo (pages/TableroEjecutivoPage.jsx). Mismo fondo y tarjetas que
+   el resto de Analytics; los colores de las series están en lib/tableroEjecutivo.js. */
+
+/* las variables del botón de PDF del P&L (pyl.css las define dentro de .pyl) */
+.te { --te-sup: #232c38; --pyl-turquesa: #3FB6BD; --pyl-turquesa-l: #7FD8DD; }
+
+.te-acciones { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.te-filtros { margin-bottom: 18px; }
+
+.te-aviso {
+  margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 12.5px;
+  color: var(--txt); background: var(--warn-bg); border: 1px solid var(--warn-border);
+}
+.te-cargando {
+  padding: 48px 24px; text-align: center; color: var(--txt2); font-size: 13.5px;
+  border: 1px dashed var(--border); border-radius: var(--radius);
+}
+
+.te-seccion {
+  display: flex; align-items: baseline; gap: 12px;
+  margin: 28px 0 12px; font-size: 17px; font-weight: 700; color: var(--txt);
+}
+.te-seccion:first-of-type { margin-top: 6px; }
+.te-en-curso { font-size: 12px; font-weight: 600; color: var(--txt3); }
+
+/* ── tarjetas de números ── */
+.te-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.te-kpi {
+  padding: 16px 18px; border-radius: 14px; background: var(--card); border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+}
+.te-kpi-titulo { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--txt2); }
+.te-kpi-marca { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.te-kpi-valor {
+  margin: 4px 0 4px; font-size: 26px; font-weight: 800; color: var(--txt);
+  font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+}
+.te-kpi-linea { font-size: 12px; color: var(--txt2); line-height: 1.45; }
+.te-kpi-nota { font-size: 11px; color: var(--txt3); margin-top: 4px; }
+
+/* ── tarjetas de gráficos ── */
+.te-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.te-fila-una { grid-template-columns: 1fr; }
+@media (max-width: 1100px) { .te-fila { grid-template-columns: 1fr; } }
+.te-card {
+  padding: 16px 18px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); min-width: 0;
+}
+.te-card-head { margin-bottom: 10px; }
+.te-card-head h3 { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--txt); }
+.te-card-head p { margin: 3px 0 0; font-size: 11.5px; color: var(--txt3); line-height: 1.4; }
+/* la altura incluye la banda del eje X */
+.te-grafico { position: relative; height: 300px; }
+.te-grafico-bajo { height: 240px; }
+.te-vacio { padding: 28px 8px; color: var(--txt3); font-size: 12.5px; text-align: center; }
+
+/* ── medios ── */
+/* Cobros y pagos lado a lado solo si la tarjeta tiene lugar (también en el PDF) */
+.te-card-medios { container-type: inline-size; }
+.te-medios-par { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@container (max-width: 520px) { .te-medios-par { grid-template-columns: 1fr; gap: 14px; } }
+.te-medios-titulo { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; color: var(--txt); margin-bottom: 8px; }
+.te-medios-titulo span { color: var(--txt2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.te-medios-barra { display: flex; gap: 2px; height: 10px; margin-bottom: 10px; }
+.te-medios-barra span { display: block; height: 100%; border-radius: 3px; min-width: 2px; }
+.te-medio { border-top: 1px solid var(--border); }
+.te-medio summary {
+  display: grid; grid-template-columns: 10px 1fr auto auto; gap: 10px; align-items: center;
+  padding: 7px 2px; cursor: pointer; list-style: none; font-size: 12.5px;
+}
+.te-medio summary::-webkit-details-marker { display: none; }
+.te-medio summary:hover .te-medio-nombre { color: var(--txt); }
+.te-medio-color { width: 10px; height: 10px; border-radius: 3px; }
+.te-medio-nombre { color: var(--txt2); }
+.te-medio-parte { color: var(--txt3); font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
+.te-medio-monto { color: var(--txt); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 76px; text-align: right; }
+.te-medio ul { list-style: none; margin: 0 0 8px; padding: 0 0 0 20px; }
+.te-medio li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 2px; font-size: 11.5px; color: var(--txt3); }
+.te-medio li span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.te-medio-resto { font-style: italic; }
+
+/* ── lectura del CMV ── */
+.te-lectura { display: flex; flex-direction: column; gap: 2px; }
+.te-lectura-fila { display: flex; justify-content: space-between; gap: 12px; padding: 6px 2px; font-size: 13px; color: var(--txt2); border-bottom: 1px solid var(--border); }
+.te-lectura-fila strong { color: var(--txt); font-variant-numeric: tabular-nums; }
+.te-lectura-fila.destacada strong { font-size: 15px; }
+.te-lectura-sub { margin-top: 12px; font-size: 11.5px; font-weight: 600; color: var(--txt3); }
+
+/* ── tabla ── */
+.te-tabla-card { overflow-x: auto; padding: 0; }
+.te-tabla { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 1100px; }
+.te-tabla th {
+  position: sticky; top: 0; text-align: right; padding: 10px 12px; font-weight: 600; font-size: 11.5px;
+  text-transform: none; letter-spacing: normal;
+  color: var(--txt3); background: var(--bg-th); white-space: nowrap;
+}
+.te-tabla td { text-align: right; padding: 8px 12px; color: var(--txt2); border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.te-tabla th:first-child, .te-tabla td:first-child { text-align: left; }
+.te-tabla td:first-child { color: var(--txt); font-weight: 600; }
+.te-tabla tbody tr { cursor: pointer; }
+.te-tabla tbody tr:hover td { background: var(--bg-tr-hover); }
+.te-tabla tr.activo td { background: rgba(51, 140, 237, .10); }
+.te-tabla tr.parcial td { color: var(--txt3); }
+
+.te-como { margin: 18px 0 8px; font-size: 12.5px; color: var(--txt2); }
+.te-como summary { cursor: pointer; font-weight: 600; color: var(--txt2); }
+.te-como ul { margin: 10px 0 0; padding-left: 18px; line-height: 1.6; }
+.te-como b { color: var(--txt); }
+
+/* ── pantalla completa, para presentar ── */
+.te:fullscreen { background: var(--bg); padding: 28px 40px 40px; overflow-y: auto; }
+.te:fullscreen .te-grafico { height: 340px; }
+
+/* ── PDF: tarjetas claras; los gráficos quedan oscuros porque el canvas se dibuja
+   con los colores del tema (igual que el P&L) ── */
+@media print {
+  .te .page-title, .te .page-sub, .te-seccion { color: #1a1a1a !important; }
+  .te-seccion { margin: 14px 0 8px !important; font-size: 14px !important; break-after: avoid; }
+  .te-en-curso { color: #666 !important; }
+  .te-kpis { grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; }
+  .te-kpi { background: #fff !important; border: 1px solid #ccc !important; break-inside: avoid; padding: 10px 12px !important; }
+  .te-kpi-titulo, .te-kpi-linea, .te-kpi-nota { color: #555 !important; }
+  .te-kpi-valor { color: #1a1a1a !important; font-size: 19px !important; }
+  .te-fila { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+  .te-card { background: #1e2b3a !important; border-color: #1e2b3a !important; break-inside: avoid; }
+  .te-grafico { height: 220px !important; }
+  .te-tabla-card { background: #fff !important; border: 1px solid #ccc !important; }
+  .te-tabla { min-width: 0 !important; font-size: 8.5px !important; }
+  .te-tabla th { position: static; background: #f0f0f0 !important; color: #333 !important; padding: 4px 5px !important; }
+  .te-tabla td { color: #1a1a1a !important; border-color: #ddd !important; padding: 3px 5px !important; }
+  .te-tabla tr.activo td { background: #eef4fc !important; }
+  .te-medio[open] ul, .te-como { display: none !important; }
+}

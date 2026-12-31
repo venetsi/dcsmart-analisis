@@ -13,6 +13,7 @@ import PyLPage from './pages/PyLPage.jsx'
 import InformeMensualPage from './pages/InformeMensualPage.jsx'
 import ReporteVentasPage from './pages/ReporteVentasPage.jsx'
 import CostoImpositivoPage from './pages/CostoImpositivoPage.jsx'
+import TableroEjecutivoPage from './pages/TableroEjecutivoPage.jsx'
 import AdminUsersPage from './pages/AdminUsersPage.jsx'
 
 function RequireAuth({ children }) {
@@ -25,6 +26,13 @@ function RequireAuth({ children }) {
 function RequireAdmin({ children }) {
   const { user } = useAuth()
   if (!user?.admin) return <Navigate to="/" replace />
+  return children
+}
+
+// El tablero ejecutivo es solo para super_admin (el servidor también lo controla).
+function RequireSuperAdmin({ children }) {
+  const { user } = useAuth()
+  if (!user?.roles?.includes('super_admin')) return <Navigate to="/" replace />
   return children
 }
 
@@ -82,6 +90,14 @@ export default function App() {
         <Route path="reporte-mensual" element={<Navigate to="/informe-mensual" replace />} />
         <Route path="reporte-ventas" element={<ReporteVentasPage />} />
         <Route path="costo-impositivo" element={<CostoImpositivoPage />} />
+        <Route
+          path="tablero-ejecutivo"
+          element={
+            <RequireSuperAdmin>
+              <TableroEjecutivoPage />
+            </RequireSuperAdmin>
+          }
+        />
         <Route
           path="admin/usuarios"
           element={
