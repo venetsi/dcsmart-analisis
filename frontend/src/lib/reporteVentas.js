@@ -475,7 +475,14 @@ export function armarLocal({ local, mes, auto = {}, valores = [], cierres = [] }
   })
 
   const canales = canalesDe(mes, actual.venta)
-  const acumulado = acumuladoDe(historico.map((h) => ({
+  // Local que empezó a mitad de año: los meses anteriores a su primera venta no son un dato que
+  // falta y no frenan el total. Si tiene ventas del año anterior ya existía: ahí sí faltan.
+  const vendio = (v) => v != null && v !== 0
+  const primera = historico.findIndex((h) => vendio(h.venta.valor))
+  const existia = Array.from({ length: 12 }, (_, i) => mesDe(anio - 1, i + 1)).some((m) => vendio(datoBase(m, 'venta').valor))
+  const activos = primera > 0 && !existia ? historico.slice(primera) : historico
+  const desde = activos[0].mes
+  const acumulado = acumuladoDe(activos.map((h) => ({
     venta: h.venta.valor, anterior: h.anterior, cubiertos: h.cubiertos.valor, ordenes: h.ordenes.valor,
     baseCubiertos: h.local, baseOrdenes: h.ordenes.base ?? h.venta.valor,
   })))
@@ -503,11 +510,11 @@ export function armarLocal({ local, mes, auto = {}, valores = [], cierres = [] }
     local,
     venta: actual.venta, cubiertos: actual.cubiertos, ordenes: actual.ordenes,
     promCubierto: actual.promCubierto, promOrden: actual.promOrden,
-    canales, historico, delivery, acumulado, alertas, porMes, medios, turnos, modalidades,
+    canales, historico, delivery, acumulado, desde, alertas, porMes, medios, turnos, modalidades,
   }
 }
 
-// Acumulado del año hasta el mes: sumas estrictas (si falta un mes, el total falta).
+// Acumulado de los meses que recibe: sumas estrictas (si falta un mes, el total falta).
 //   filas: [{ venta, anterior, cubiertos, ordenes }]
 //   baseCubiertos / baseOrdenes (opcionales): la venta sobre la que va cada promedio.
 export function acumuladoDe(filas) {
@@ -558,7 +565,8 @@ export function armarReporte({ cliente, mes, porLocal, hoy = new Date(), ipc = {
         varPct: variacion(totalMes, previo), varAnual: variacion(totalMes, anterior),
       }
     })
-    const acumulado = acumuladoDe(locales.map((l) => l.acumulado))
+    // El total del grupo es de enero al mes: con un local que empezó después, falta.
+    const acumulado = acumuladoDe(locales.map((l) => (l.desde === l.historico[0].mes ? l.acumulado : {})))
     consolidado = { filas, total, historico, acumulado }
   }
 
