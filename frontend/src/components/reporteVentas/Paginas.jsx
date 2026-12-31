@@ -5,7 +5,7 @@
 // Diseño oscuro de oct-26 (referencia: "Reporte de ventas · 3 Monos · Septiembre 2026").
 // Cada hoja es un div.rv-hoja de 1456×819 px; los gráficos son SVG o divs para que impriman nítidos.
 import { useId } from 'react'
-import { fmtAR } from '../../lib/reporteVentas.js'
+import { fmtAR, mediosSinDiferencia } from '../../lib/reporteVentas.js'
 import { enMillones, titularCanales, titularConsolidado, titularSintesis } from '../../lib/titularesReporte.js'
 import { anteriorActualizado, inflacionDelAcumulado } from '../../lib/inflacion.js'
 import '../../styles/reporte-ventas.css'
@@ -786,7 +786,8 @@ function Acumulado({ reporte, ...m }) {
 
 // Medios de pago del mes: el efectivo de las cajas y cada medio de cobro, de mayor a menor.
 function Medios({ reporte, local: l, ...m }) {
-  const { filas = [], total = null } = l.medios || {}
+  const oculta = !!reporte.hojas?.find((h) => h.clave === 'medios')?.sinDiferencia
+  const { filas = [], total = null } = oculta ? mediosSinDiferencia(l.medios) : l.medios || {}
   const top = filas.find((f) => !f.resto)
   return (
     <Marco m={{ reporte, ...m }} ceja={cejaLocal(reporte, l, `Medios de pago · ${mesEnPalabras(reporte.mes)}`)}
@@ -794,7 +795,7 @@ function Medios({ reporte, local: l, ...m }) {
       notaPie="Efectivo: el de las cajas · Los demás medios: los cobros cargados en cada caja">
       <div className="rv-cuerpo">
         {filas.length
-          ? <Participacion filas={filas} total={total} compacto={!!m.obs} grande={esNum(top?.inc) ? `${fmtAR(top.inc, 1)}%` : '—'}
+          ? <Participacion filas={filas} total={total} totalNombre={oculta ? 'Total cobrado' : 'Total'} compacto={!!m.obs} grande={esNum(top?.inc) ? `${fmtAR(top.inc, 1)}%` : '—'}
               frase={<>de los {esNum(total) ? texto(total, { pesos: true }) : '—'} del mes se cobró con {top?.nombre ?? '—'}.</>} />
           : <SinDatos>Las cajas de {nombreMes(reporte.mes).toLowerCase()} no tienen cobros ni efectivo cargados.</SinDatos>}
       </div>

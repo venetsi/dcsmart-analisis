@@ -5,7 +5,7 @@
 import { useMemo } from 'react'
 
 // Configuración completa para PUT /hojas: [{ clave, visible, orden }] en el orden de la lista.
-export const configDeHojas = (hojas) => hojas.map((h, i) => ({ clave: h.clave, visible: !!h.visible, orden: i }))
+export const configDeHojas = (hojas) => hojas.map((h, i) => ({ clave: h.clave, visible: !!h.visible, orden: i, ...(h.sinDiferencia ? { sinDiferencia: true } : {}) }))
 
 // Por qué una hoja no sale en el PDF (null si sale).
 export function motivoHoja(h, paginas) {

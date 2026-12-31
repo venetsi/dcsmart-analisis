@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseNumeroAR, fmtAR, canalesAuto, canalDeMetodo, armarLocal, armarReporte, snapshotDe, ticketsAuto, autoDeLocal, armarPorLocal, mediosDePago, turnosDe, modalidadesDe, hojasRv, paginasRv } from './reporteVentas.js'
+import { parseNumeroAR, fmtAR, canalesAuto, canalDeMetodo, armarLocal, armarReporte, snapshotDe, ticketsAuto, autoDeLocal, armarPorLocal, mediosDePago, turnosDe, modalidadesDe, hojasRv, paginasRv, mediosSinDiferencia } from './reporteVentas.js'
 
 test('parseNumeroAR lee los formatos de los decks', () => {
   assert.equal(parseNumeroAR('55.114.440'), 55114440)
@@ -538,6 +538,15 @@ test('medios de pago: efectivo + cada medio, grafías juntas, y lo que no suma l
   const d = mediosDePago({ detalles: [{ metodo: 'Debito', monto: 120 }], efectivo: 0, venta: 100 })
   assert.deepEqual(d.filas.at(-1), { nombre: 'Diferencia con la venta', valor: -20, resto: true, inc: -20 })
   assert.deepEqual(mediosDePago({}), { filas: [], total: null })
+  // Diferencia oculta: el total y los % son sobre lo cobrado y las filas siguen sumando.
+  const g = mediosDePago({ detalles: [{ metodo: 'Debito', monto: 90 }], efectivo: 30, venta: 100 })
+  assert.equal(g.total, 100)
+  assert.deepEqual(mediosSinDiferencia(g), { filas: [{ nombre: 'Debito', valor: 90, inc: 75 }, { nombre: 'Efectivo', valor: 30, inc: 25 }], total: 120 })
+  assert.deepEqual(mediosSinDiferencia(undefined), { filas: [], total: null })
+  // La opción viaja en la hoja de medios; sin guardar nada, la fila se muestra.
+  const medios = (config) => hojasRv({ mes: '2026-12', config }).find((h) => h.clave === 'medios')
+  assert.equal(medios([]).sinDiferencia, undefined)
+  assert.equal(medios([{ clave: 'medios', visible: true, orden: 0, sinDiferencia: true }]).sinDiferencia, true)
 })
 
 test('turnos: grafías juntas, mayúsculas prolijas y "Sin turno" al final', () => {
