@@ -1,14 +1,13 @@
 // Inflación mensual de Argentina para el Reporte de Ventas: la variación del IPC
-// nivel general nacional de INDEC, tomada de la API de series de datos.gob.ar.
+// nivel general nacional de INDEC (de dónde sale: fuenteIpc.js).
 // Se guarda en rv_ipc; lo cargado a mano (fuente 'mano') nunca se pisa.
 import { variacionesIpc } from './reporteVentas.js'
+import { traerIpc } from './fuenteIpc.js'
 
-export const SERIE_IPC = '148.3_INIVELNAL_DICI_M_26'
-const URL_IPC = 'https://apis.datos.gob.ar/series/api/series/'
 const ESPERA_MS = 6 * 60 * 60 * 1000 // entre consultas a INDEC cuando falta algún mes
 
-// db: pool de pg; pedir(url) → JSON (inyectable para tests); log: fastify.log.
-export function crearIpc ({ db, pedir = pedirJson, log, ahora = () => Date.now() }) {
+// db: pool de pg; traer(codigos, desde) → filas del índice (inyectable para tests); log: fastify.log.
+export function crearIpc ({ db, traer = traerIpc, log, ahora = () => Date.now() }) {
   let ultimoIntento = 0
 
   // Trae de INDEC los meses desde `desde` (YYYY-MM) y guarda los que no están.
@@ -16,9 +15,7 @@ export function crearIpc ({ db, pedir = pedirJson, log, ahora = () => Date.now()
     ultimoIntento = ahora()
     const [y, m] = desde.split('-').map(Number)
     const base = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
-    const url = `${URL_IPC}?ids=${SERIE_IPC}&start_date=${base}-01&format=json&limit=1000`
-    const json = await pedir(url)
-    const vars = variacionesIpc(json?.data)
+    const vars = variacionesIpc(await traer(['0'], base))
     for (const [mes, variacion] of Object.entries(vars)) {
       await db.query(
         `INSERT INTO rv_ipc (mes, variacion, fuente, actualizado_por) VALUES ($1, $2, 'indec', 'INDEC')
@@ -62,14 +59,4 @@ export function mesesEntre (desde, hasta) {
     out.push(mes)
     if (++m > 12) { m = 1; y++ }
   }
-}
-
-async function pedirJson (url) {
-  const ctl = new AbortController()
-  const t = setTimeout(() => ctl.abort(), 5000)
-  try {
-    const r = await fetch(url, { signal: ctl.signal })
-    if (!r.ok) throw new Error(`INDEC respondió ${r.status}`)
-    return await r.json()
-  } finally { clearTimeout(t) }
 }

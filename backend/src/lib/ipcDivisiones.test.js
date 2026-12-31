@@ -36,7 +36,7 @@ test('divisiones por tipo de local', () => {
 
 test('leer filtra las divisiones del tipo de local y cachea la consulta', async () => {
   let llamadas = 0
-  const leer = crearIpcDivisiones({ pedir: async () => { llamadas++; return { data: FILAS } } })
+  const leer = crearIpcDivisiones({ traer: async () => { llamadas++; return FILAS } })
   const g = await leer('2026-10', ['Gastronomía'])
   assert.deepEqual(g.divisiones.map((d) => d.codigo), ['01', '02', '11'])
   const otro = await leer('2026-10', [])
